@@ -5241,5 +5241,721 @@ document.querySelectorAll('#pb9Settings p').forEach(e => {
 });
 </script>
 
+<style>
+
+/* V1.5 FAMILY BETA DESIGN */
+
+body{
+    -webkit-tap-highlight-color:transparent;
+}
+
+main{
+    padding-bottom:calc(115px + env(safe-area-inset-bottom));
+}
+
+.card{
+    border-radius:20px;
+    box-shadow:0 3px 14px rgba(0,0,0,.06);
+}
+
+.hero{
+    box-shadow:0 8px 26px rgba(30,64,175,.18);
+}
+
+button,input,select,textarea{
+    font-family:inherit;
+}
+
+button{
+    transition:background .15s,transform .15s;
+}
+
+button:disabled{
+    opacity:.55;
+    cursor:not-allowed;
+}
+
+input,select,textarea{
+    font-size:16px;
+}
+
+textarea{
+    width:100%;
+    padding:13px;
+    border-radius:12px;
+    border:1px solid var(--border);
+    background:var(--bg);
+    color:var(--text);
+    resize:vertical;
+}
+
+#pbBetaNotice{
+    padding:12px 15px;
+    border:1px solid var(--border);
+    border-radius:14px;
+    margin:10px 0;
+    background:var(--card);
+    font-size:13px;
+    color:var(--muted);
+}
+
+.pb-beta-label{
+    color:var(--blue);
+    font-weight:700;
+    font-size:12px;
+    letter-spacing:1px;
+}
+
+.pb-stars{
+    display:flex;
+    justify-content:center;
+    gap:6px;
+    margin:15px 0;
+}
+
+.pb-stars button{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--muted);
+    font-size:28px;
+    padding:6px 10px;
+    flex:1;
+}
+
+.pb-stars button.selected{
+    color:#eab308;
+    border-color:#eab308;
+}
+
+#pbFeedbackStatus,
+#pbBackupStatus{
+    font-size:13px;
+    overflow-wrap:anywhere;
+}
+
+.pb-beta-description{
+    color:var(--muted);
+    font-size:13px;
+    line-height:1.6;
+}
+
+@media(max-width:600px){
+
+    button{
+        min-height:44px;
+    }
+
+    .nav{
+        padding-bottom:env(safe-area-inset-bottom);
+    }
+
+    main{
+        padding-left:13px;
+        padding-right:13px;
+    }
+
+}
+
+@media(min-width:900px){
+
+    main{
+        max-width:900px;
+    }
+
+    .card{
+        padding:22px;
+    }
+
+}
+
+@media(prefers-reduced-motion:reduce){
+
+    button{
+        transition:none;
+    }
+
+}
+
+</style>
+
+<script>
+(function(){
+
+if(document.getElementById('pbBetaNotice'))return;
+
+const $=id=>document.getElementById(id);
+
+
+/* VERSION */
+
+document.title='Personal Budget V1.5 Family Beta';
+
+const header=document.querySelector('#app header small');
+
+if(header){
+    header.textContent='V1.5 Family Beta';
+}
+
+const settings=$('pb9Settings');
+
+if(settings){
+
+    settings.querySelectorAll('p,small')
+    .forEach(e=>{
+
+        if(e.textContent.trim()
+            .startsWith('Personal Budget V')){
+
+            e.textContent='Personal Budget V1.5';
+
+        }
+
+        if([
+            'Cloud Alpha',
+            'Personal Release'
+        ].includes(e.textContent.trim())){
+
+            e.textContent='Family Beta';
+
+        }
+
+    });
+
+}
+
+
+/* BETA NOTICE */
+
+const notice=document.createElement('div');
+
+notice.id='pbBetaNotice';
+
+notice.innerHTML=`
+    <span class="pb-beta-label">
+        FAMILY BETA
+    </span>
+
+    <p>
+        Добре дошъл в тестовата версия!
+        Твоето мнение ще ни помогне
+        да подобрим приложението.
+    </p>
+
+    <button class="full secondary"
+            id="pbBetaFeedbackOpen">
+        Сподели мнение
+    </button>
+`;
+
+$('page-more').prepend(notice);
+
+
+/* FEEDBACK PAGE */
+
+const feedback=document.createElement('section');
+
+feedback.id='page-feedback';
+
+feedback.className='page';
+
+feedback.hidden=true;
+
+feedback.innerHTML=`
+
+<button class="secondary" id="pbFeedbackBack">
+    ‹ Назад
+</button>
+
+<h2>Обратна връзка</h2>
+
+<div class="card">
+
+    <span class="pb-beta-label">
+        FAMILY BETA
+    </span>
+
+    <h3>Как оценяваш приложението?</h3>
+
+    <div class="pb-stars"
+         id="pbFeedbackStars">
+
+        <button type="button" data-rating="1"
+                aria-label="1 звезда">★</button>
+
+        <button type="button" data-rating="2"
+                aria-label="2 звезди">★</button>
+
+        <button type="button" data-rating="3"
+                aria-label="3 звезди">★</button>
+
+        <button type="button" data-rating="4"
+                aria-label="4 звезди">★</button>
+
+        <button type="button" data-rating="5"
+                aria-label="5 звезди">★</button>
+
+    </div>
+
+    <p id="pbRatingText"
+       class="muted">
+        Избери оценка
+    </p>
+
+    <form id="pbFeedbackForm">
+
+        <label>
+            Вид на обратната връзка
+
+            <select id="pbFeedbackType">
+
+                <option value="general">
+                    Общо мнение
+                </option>
+
+                <option value="bug">
+                    Грешка
+                </option>
+
+                <option value="idea">
+                    Предложение за нова функция
+                </option>
+
+                <option value="design">
+                    Дизайн и удобство
+                </option>
+
+            </select>
+        </label>
+
+        <label>
+            Твоето мнение
+
+            <textarea id="pbFeedbackMessage"
+                rows="6"
+                maxlength="2000"
+                required
+                placeholder="Какво ти харесва? Какво да подобрим?">
+            </textarea>
+
+        </label>
+
+        <p class="pb-beta-description">
+            Не въвеждай пароли, банкови данни
+            или друга чувствителна информация.
+            Мнението ти ще бъде достъпно
+            за администратора на приложението.
+        </p>
+
+        <button id="pbFeedbackSend"
+                class="full"
+                type="submit">
+
+            Изпрати обратна връзка
+
+        </button>
+
+        <p id="pbFeedbackStatus"
+           role="status"></p>
+
+    </form>
+
+</div>
+
+`;
+
+$('app').append(feedback);
+
+$('pbFeedbackMessage').value='';
+
+$('pbBetaFeedbackOpen').onclick=()=>{
+    showPage('feedback');
+};
+
+$('pbFeedbackBack').onclick=()=>{
+    showPage('more');
+};
+
+
+let rating=0;
+let sending=false;
+
+const ratingNames=[
+    '',
+    'Много лошо',
+    'Има нужда от подобрение',
+    'Добре',
+    'Много добре',
+    'Отлично'
+];
+
+function updateStars(){
+
+    $('pbFeedbackStars')
+    .querySelectorAll('button')
+    .forEach(b=>{
+
+        const active=Number(b.dataset.rating)<=rating;
+
+        b.classList.toggle('selected',active);
+
+        b.setAttribute(
+            'aria-pressed',
+            String(Number(b.dataset.rating)===rating)
+        );
+
+    });
+
+    $('pbRatingText').textContent=
+        rating?ratingNames[rating]:'Избери оценка';
+
+}
+
+$('pbFeedbackStars')
+.querySelectorAll('button')
+.forEach(b=>{
+
+    b.onclick=()=>{
+
+        rating=Number(b.dataset.rating);
+
+        updateStars();
+
+    };
+
+});
+
+$('pbFeedbackForm').onsubmit=async e=>{
+
+    e.preventDefault();
+
+    if(!user||sending)return;
+
+    const sender=user.id;
+
+    const message=
+        $('pbFeedbackMessage').value.trim();
+
+    const status=$('pbFeedbackStatus');
+
+    if(!rating||!message){
+
+        status.textContent=
+            'Избери оценка и въведи мнение.';
+
+        return;
+
+    }
+
+    sending=true;
+
+    $('pbFeedbackSend').disabled=true;
+
+    status.textContent='Изпращане…';
+
+    try{
+
+        const {error}=await db.rpc(
+            'pb_submit_feedback',
+            {
+                p_rating:rating,
+                p_type:$('pbFeedbackType').value,
+                p_message:message
+            }
+        );
+
+        if(error)throw error;
+
+        if(user?.id!==sender)return;
+
+        status.textContent=
+            'Благодарим ти! Мнението е изпратено.';
+
+        $('pbFeedbackForm').reset();
+
+        rating=0;
+
+        updateStars();
+
+        msg('Обратната връзка е изпратена.');
+
+    }catch(error){
+
+        if(user?.id!==sender)return;
+
+        status.textContent=
+            error.message?.includes('Daily feedback')
+            ?'Достигнат е дневният лимит.'
+            :'Неуспешно изпращане. Опитай отново.';
+
+    }finally{
+
+        sending=false;
+
+        $('pbFeedbackSend').disabled=false;
+
+    }
+
+};
+
+
+/* PERSONAL DATA EXPORT */
+
+const backup=document.createElement('div');
+
+backup.className='card';
+
+backup.id='pbPersonalBackup';
+
+backup.innerHTML=`
+
+<h3>Копие на моите данни</h3>
+
+<p class="pb-beta-description">
+
+    Изтегли собствените си въведени операции,
+    портфейли, създадени бюджети, категории
+    и записи за планиране.
+
+    Копието е информационно и не позволява
+    автоматично възстановяване на профила.
+
+</p>
+
+<button id="pbDownloadBackup"
+        class="full secondary">
+
+    Изтегли моите данни (JSON)
+
+</button>
+
+<p id="pbBackupStatus"
+   role="status"></p>
+
+<p class="pb-beta-description">
+    Файлът не е криптиран.
+    Пази го на сигурно място.
+</p>
+
+`;
+
+$('page-settings').append(backup);
+
+
+async function readOwnRows(table,column,id){
+
+    const result=[];
+
+    let offset=0;
+
+    while(true){
+
+        if(user?.id!==id){
+
+            throw new Error('Session changed');
+
+        }
+
+        const {data,error}=await db
+            .from(table)
+            .select('*')
+            .eq(column,id)
+            .order('id')
+            .range(offset,offset+199);
+
+        if(error)throw error;
+
+        result.push(...(data||[]));
+
+        if(!data||data.length<200)break;
+
+        offset+=200;
+
+    }
+
+    return result;
+
+}
+
+
+let exporting=false;
+
+$('pbDownloadBackup').onclick=async()=>{
+
+    if(!user||exporting)return;
+
+    if(!confirm(
+        'Файлът съдържа лични финансови данни '+
+        'и не е криптиран. Да бъде ли изтеглен?'
+    ))return;
+
+    const id=user.id;
+
+    exporting=true;
+
+    $('pbDownloadBackup').disabled=true;
+
+    $('pbBackupStatus').textContent=
+        'Подготвяне на данните…';
+
+    try{
+
+        const results=await Promise.all([
+
+            readOwnRows(
+                'transactions',
+                'created_by',
+                id
+            ),
+
+            readOwnRows(
+                'wallets',
+                'owner_id',
+                id
+            ),
+
+            readOwnRows(
+                'budgets',
+                'owner_id',
+                id
+            ),
+
+            readOwnRows(
+                'categories',
+                'owner_id',
+                id
+            ),
+
+            readOwnRows(
+                'pb_planning_v05',
+                'user_id',
+                id
+            )
+
+        ]);
+
+        if(user?.id!==id){
+
+            throw new Error('Session changed');
+
+        }
+
+        const data={
+
+            application:'Personal Budget',
+
+            version:'1.5',
+
+            exported_at:new Date().toISOString(),
+
+            export_type:'personal_data_snapshot',
+
+            transactions:results[0],
+
+            wallets:results[1],
+
+            budgets:results[2],
+
+            categories:results[3],
+
+            planning:results[4]
+
+        };
+
+        const blob=new Blob(
+            [JSON.stringify(data,null,2)],
+            {type:'application/json'}
+        );
+
+        const url=URL.createObjectURL(blob);
+
+        const a=document.createElement('a');
+
+        a.href=url;
+
+        a.download=
+            'personal-budget-'+today()+'.json';
+
+        document.body.append(a);
+
+        a.click();
+
+        a.remove();
+
+        setTimeout(
+            ()=>URL.revokeObjectURL(url),
+            60000
+        );
+
+        $('pbBackupStatus').textContent=
+            'Файлът е подготвен за изтегляне.';
+
+    }catch(error){
+
+        $('pbBackupStatus').textContent=
+            'Експортът не беше завършен.';
+
+    }finally{
+
+        exporting=false;
+
+        $('pbDownloadBackup').disabled=false;
+
+    }
+
+};
+
+
+/* NAVIGATION */
+
+const oldPage=showPage;
+
+showPage=function(page){
+
+    const result=oldPage(page);
+
+    if(page==='feedback'){
+
+        document.querySelectorAll('.nav button')
+        .forEach(b=>{
+
+            b.classList.toggle(
+                'active',
+                b.dataset.page==='more'
+            );
+
+        });
+
+    }
+
+    return result;
+
+};
+
+
+/* SESSION PRIVACY */
+
+const oldSession=showSession;
+
+showSession=async function(session){
+
+    $('pbFeedbackForm').reset();
+
+    $('pbFeedbackStatus').textContent='';
+
+    $('pbBackupStatus').textContent='';
+
+    rating=0;
+
+    updateStars();
+
+    return await oldSession(session);
+
+};
+
+updateStars();
+
+})();
+</script>
+
 </body>
 
