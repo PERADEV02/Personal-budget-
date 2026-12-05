@@ -1,0 +1,2723 @@
+
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personal Budget V0.4</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+--bg:#0b1220;
+--card:#172235;
+--text:#f8fafc;
+--muted:#94a3b8;
+--border:#334155;
+--blue:#3b82f6;
+--green:#22c55e;
+--red:#f87171;
+}
+body.light{
+--bg:#f1f5f9;
+--card:#ffffff;
+--text:#172033;
+--muted:#64748b;
+--border:#dbe3ed;
+}
+*{box-sizing:border-box}
+body{
+margin:0;
+background:var(--bg);
+color:var(--text);
+font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+main{
+max-width:650px;
+margin:auto;
+padding:18px 16px 115px;
+}
+h1{font-size:24px;margin:8px 0}
+h2{font-size:20px}
+h3{font-size:16px}
+p{line-height:1.5}
+small,.muted{color:var(--muted);font-size:13px}
+.card{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:16px;
+margin:14px 0;
+}
+input,select,button{font:inherit}
+input,select{
+width:100%;
+background:var(--bg);
+color:var(--text);
+border:1px solid var(--border);
+border-radius:12px;
+padding:14px;
+margin:7px 0;
+}
+button{
+border:0;
+border-radius:12px;
+padding:13px;
+background:var(--blue);
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+.full{width:100%;margin:6px 0}
+.secondary{
+background:var(--card);
+color:var(--text);
+border:1px solid var(--border);
+}
+.danger{background:#b91c1c}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.hero{
+background:linear-gradient(135deg,#1e40af,#172554);
+color:white;
+border-radius:22px;
+padding:22px;
+margin:16px 0;
+}
+.balance{
+font-size:34px;
+font-weight:750;
+margin:12px 0 20px;
+}
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+}
+.hero .grid{
+border-top:1px solid #ffffff33;
+padding-top:16px;
+}
+.quick{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:10px;
+margin:18px 0;
+}
+.quick button{
+background:var(--card);
+color:var(--text);
+border:1px solid var(--border);
+font-size:13px;
+}
+.quick span{
+display:block;
+font-size:26px;
+margin-bottom:8px;
+}
+.nav{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+display:flex;
+justify-content:center;
+background:var(--card);
+border-top:1px solid var(--border);
+padding:10px 2px calc(10px + env(safe-area-inset-bottom));
+z-index:50;
+}
+.nav button{
+flex:1;
+max-width:130px;
+background:none;
+color:var(--muted);
+font-size:10px;
+padding:5px 0;
+}
+.nav button.active{color:var(--blue)}
+.nav span{
+display:block;
+font-size:24px;
+margin-bottom:5px;
+}
+.row{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:10px;
+}
+.item{
+padding:15px 0;
+border-bottom:1px solid var(--border);
+}
+.item:last-child{border-bottom:0}
+.menu{
+display:flex;
+align-items:center;
+justify-content:space-between;
+width:100%;
+padding:17px 0;
+background:none;
+color:var(--text);
+border-bottom:1px solid var(--border);
+border-radius:0;
+text-align:left;
+}
+.actions{
+display:flex;
+gap:8px;
+margin-top:10px;
+}
+.actions button{
+flex:1;
+font-size:12px;
+padding:10px;
+}
+.donut{
+width:180px;
+height:180px;
+border-radius:50%;
+margin:22px auto;
+display:flex;
+align-items:center;
+justify-content:center;
+background:var(--border);
+}
+.donut-center{
+width:120px;
+height:120px;
+border-radius:50%;
+background:var(--card);
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+}
+.legend{
+display:flex;
+align-items:center;
+gap:9px;
+padding:8px 0;
+font-size:14px;
+}
+.dot{
+width:12px;
+height:12px;
+border-radius:50%;
+flex-shrink:0;
+}
+.bar{
+height:12px;
+border-radius:8px;
+background:var(--border);
+overflow:hidden;
+margin:8px 0 18px;
+}
+.bar div{height:100%;border-radius:8px}
+.wallet-icon{
+font-size:26px;
+background:var(--bg);
+padding:12px;
+border-radius:14px;
+}
+.wallet-value{
+font-size:20px;
+font-weight:700;
+}
+#message{
+position:fixed;
+top:12px;
+left:16px;
+right:16px;
+max-width:600px;
+margin:auto;
+padding:14px;
+border-radius:12px;
+background:#1e40af;
+color:white;
+z-index:100;
+box-shadow:0 4px 20px #0004;
+}
+[hidden]{display:none!important}
+</style>
+<style>
+.v4filters{margin:12px 0}.v4filters summary{cursor:pointer;padding:10px 0;font-weight:600}.v4filters label, #editDialog label, #page-stats label{display:block;font-size:13px;color:var(--muted)}
+.grid>*{min-width:0}input[type=date],input[type=month]{min-width:0;max-width:100%}#editDialog{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:18px;width:min(92vw,540px);max-height:88dvh;overflow:auto;padding:18px}#editDialog::backdrop{background:#0009}#editDialog textarea{width:100%;padding:12px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px;font:inherit;resize:vertical}#editError{color:var(--red);overflow-wrap:anywhere}.compact-history .item{padding:9px 0}.compact-history .item .actions{margin-top:5px}.compact-history .item .actions button{font-size:12px;padding:7px}.compact-history .item p{margin:3px 0;font-size:11px}
+</style></head>
+<body>
+<div id="message" hidden></div>
+<main>
+
+<section id="auth">
+<h1>Personal Budget</h1>
+<p class="muted">Твоите финанси на едно място</p>
+<div class="card">
+<h2>Добре дошъл</h2>
+<input id="fullName" placeholder="Име при регистрация">
+<input id="email" type="email" placeholder="Имейл">
+<input id="password" type="password" placeholder="Парола">
+<button class="full" onclick="login()">Вход</button>
+<button class="full secondary" onclick="register()">Регистрация</button>
+</div>
+</section>
+
+<section id="app" hidden>
+<header class="row">
+<div>
+<h1>Personal Budget</h1>
+<small>V0.4 Cloud Alpha</small>
+</div>
+<button class="secondary" onclick="refresh()">↻</button>
+</header>
+
+<select id="budget" onchange="loadTransactions()"></select>
+
+<section id="page-home" class="page">
+<div class="hero">
+<small style="color:#cbd5e1">Баланс на избрания бюджет</small>
+<div class="balance" id="balance">0.00 €</div>
+<div class="grid">
+<div>
+<small style="color:#cbd5e1">Приходи</small>
+<h3 id="income" style="color:#86efac">0.00 €</h3>
+</div>
+<div>
+<small style="color:#cbd5e1">Разходи</small>
+<h3 id="expense" style="color:#fda4af">0.00 €</h3>
+</div>
+</div>
+</div>
+
+<div class="quick">
+<button onclick="openForm('income')">
+<span class="green">↙</span>Приход
+</button>
+<button onclick="openForm('expense')">
+<span class="red">↗</span>Разход
+</button>
+<button onclick="openForm('transfer')">
+<span>⇄</span>Трансфер
+</button>
+</div>
+
+<div class="card">
+<div class="row">
+<div>
+<small>Лични портфейли</small>
+<h2 id="homeWalletTotal">0.00 €</h2>
+</div>
+<button class="secondary" onclick="showPage('wallets')">Отвори ›</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Разпределение на разходите</h3>
+<div id="homeChart"></div>
+</div>
+
+<div class="card">
+<h3>Последни операции</h3>
+<div id="recent"></div>
+<button class="full secondary" onclick="showPage('operations')">
+Всички операции
+</button>
+</div>
+</section>
+
+<section id="page-operations" class="page" hidden>
+<h2>Операции</h2>
+<div class="grid">
+<button onclick="openForm('income')">+ Приход</button>
+<button onclick="openForm('expense')">+ Разход</button>
+</div>
+<button class="full secondary" onclick="openForm('transfer')">
+⇄ Нов трансфер
+</button>
+
+<div id="transactionForm" class="card" hidden>
+<div class="row">
+<h3>Нова операция</h3>
+<button class="secondary" onclick="closeForm()">✕</button>
+</div>
+
+<select id="type" onchange="updateForm()">
+<option value="expense">Разход</option>
+<option value="income">Приход</option>
+<option value="transfer">Трансфер</option>
+</select>
+
+<input id="txName" placeholder="Наименование">
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="Сума в евро">
+
+<div id="categoryField">
+<small>Категория</small>
+<select id="category"></select>
+</div>
+
+<small id="walletLabel">Портфейл (незадължително)</small>
+<select id="txWallet"></select>
+
+<div id="destinationField" hidden>
+<small>Към портфейл</small>
+<select id="destinationWallet"></select>
+<p class="muted">Трансферът не се отчита като приход или разход.</p>
+</div>
+
+<div id="txBudgetField">
+<small>Запиши в бюджет</small>
+<select id="txBudget" onchange="fillSecondBudget()"></select>
+<div id="secondBudgetField">
+<small>Допълнителен бюджет (незадължително)</small>
+<select id="txSecondBudget"></select>
+<p class="muted" id="sharedBudgetNotice" hidden>Операцията ще бъде видима в двата бюджета, включително за членовете на семейния бюджет. Сумата се записва само веднъж.</p>
+</div>
+</div>
+<input id="txDate" type="date">
+<button class="full" onclick="addTransaction()">Запази</button>
+</div>
+
+<div class="card">
+<h3>История</h3>
+<input id="search" placeholder="Търси операция" oninput="renderTransactions()">
+<select id="filter" onchange="renderTransactions()">
+<option value="all">Всички операции</option>
+<option value="income">Само приходи</option>
+<option value="expense">Само разходи</option>
+<option value="transfer">Само трансфери</option>
+</select>
+<details class="v4filters"><summary>Допълнителни филтри и сортиране</summary>
+<div class="grid"><label>От дата<input id="historyFrom" type="date"></label><label>До дата<input id="historyTo" type="date"></label></div>
+<label>Категория<select id="historyCategory"><option value="">Всички категории</option></select></label>
+<label>Сортиране<select id="historySort"><option value="new">Най-нови първо</option><option value="old">Най-стари първо</option><option value="high">Най-голяма сума</option><option value="low">Най-малка сума</option><option value="name">Наименование А–Я</option></select></label>
+<button class="full secondary" onclick="resetHistory()">Изчисти филтрите</button></details>
+<label>Изглед<select id="historyView"><option value="detail">Подробен</option><option value="compact">Компактен</option></select></label>
+<p class="muted" id="historyCount"></p>
+<div id="transactions"></div>
+<button class="full secondary" onclick="exportHistory()">Изтегли показаните операции (CSV)</button>
+</div>
+
+<button class="full secondary" onclick="showPage('trash')">
+Кошче
+</button>
+</section>
+
+<section id="page-budgets" class="page" hidden>
+<h2>Моите бюджети</h2>
+<div id="budgetList"></div>
+<div class="card">
+<h3>Създай бюджет</h3>
+<input id="budgetName" placeholder="Име на бюджета">
+<select id="budgetType">
+<option value="personal">Личен</option>
+<option value="family">Семеен</option>
+<option value="custom">Друг</option>
+</select>
+<button class="full" onclick="createBudget()">Създай бюджет</button>
+</div>
+</section>
+
+<section id="page-stats" class="page" hidden>
+<h2>Анализи</h2>
+<div class="card"><label>Месец<input id="analysisMonth" type="month"></label>
+<div class="grid"><button class="secondary" onclick="currentMonth()">Текущ месец</button><button class="secondary" onclick="allMonths()">Всички периоди</button></div>
+<p id="analysisPeriod" class="muted"></p>
+<div class="grid"><div><small>Приходи</small><h3 class="green" id="monthIncome">0 €</h3></div><div><small>Разходи</small><h3 class="red" id="monthExpense">0 €</h3></div></div><small>Нетен резултат (приходи − разходи)</small><h2 id="monthBalance">0 €</h2></div>
+<div class="card">
+<h3>Приходи и разходи</h3>
+<div id="barChart"></div>
+</div>
+<div class="card">
+<h3>Разходи по категории</h3>
+<div id="statsChart"></div>
+</div>
+<p class="muted">Статистиката обхваща избрания период и бюджет. Трансферите не са приход или разход.</p>
+</section>
+
+<section id="page-more" class="page" hidden>
+<h2>Още</h2>
+<div class="card">
+<small>Моят профил</small>
+<h3 id="account"></h3>
+</div>
+<div class="card">
+<button class="menu" onclick="showPage('wallets')">
+Портфейли <span>›</span>
+</button>
+<button class="menu" onclick="showPage('family')">
+Семейство и покани <span>›</span>
+</button>
+<button class="menu" onclick="showPage('trash')">
+Кошче <span>›</span>
+</button>
+<button class="menu" onclick="showPage('settings')">
+Настройки <span>›</span>
+</button>
+<button class="menu" onclick="refresh()">
+Обнови данните <span>↻</span>
+</button>
+</div>
+<div class="card">
+<h3>Предстоящи функции</h3>
+<p class="muted">Персонални категории</p>
+<p class="muted">Спестовни цели</p>
+<p class="muted">Експорт на данни</p>
+</div>
+<button class="full danger" onclick="logout()">Изход от профила</button>
+</section>
+
+<section id="page-wallets" class="page" hidden>
+<button class="secondary" onclick="showPage('more')">‹ Назад</button>
+<h2>Моите портфейли</h2>
+
+<div class="hero">
+<small style="color:#cbd5e1">Обща наличност в активните портфейли</small>
+<div class="balance" id="walletTotal">0.00 €</div>
+</div>
+
+<div class="grid">
+<button onclick="toggleWalletForm()">+ Портфейл</button>
+<button class="secondary" onclick="openForm('transfer')">⇄ Трансфер</button>
+</div>
+
+<div class="card" id="walletForm" hidden>
+<h3>Нов портфейл</h3>
+<input id="walletName" placeholder="Наименование">
+<select id="walletType">
+<option value="bank">Банкова сметка</option>
+<option value="cash">Пари в брой</option>
+<option value="savings">Спестявания</option>
+<option value="investment">Инвестиции</option>
+<option value="custom">Друг</option>
+</select>
+<small>Начално салдо в евро</small>
+<input id="openingBalance" type="number" step="0.01" value="0">
+<p class="muted">Началното салдо не се отчита като приход.</p>
+<button class="full" onclick="createWallet()">Създай портфейл</button>
+</div>
+
+<div id="walletList"></div>
+
+<button class="full secondary" onclick="showPage('archivedWallets')">
+Архивирани портфейли
+</button>
+</section>
+
+<section id="page-archivedWallets" class="page" hidden>
+<button class="secondary" onclick="showPage('wallets')">‹ Назад</button>
+<h2>Архивирани портфейли</h2>
+<div id="archivedWalletList"></div>
+</section>
+
+<section id="page-family" class="page" hidden>
+<button class="secondary" onclick="showPage('more')">‹ Назад</button>
+<h2>Семейство и покани</h2>
+<div class="card">
+<h3>Покани член</h3>
+<p class="muted">Избери семейния бюджет от менюто най-горе.</p>
+<input id="inviteEmail" type="email" placeholder="Имейл на потребителя">
+<button class="full" onclick="invite()">Създай покана</button>
+</div>
+<div class="card">
+<h3>Получени покани</h3>
+<div id="invitations"></div>
+</div>
+</section>
+
+<section id="page-trash" class="page" hidden>
+<button class="secondary" onclick="showPage('operations')">‹ Назад</button>
+<h2>Кошче</h2>
+<p class="muted">Възстановяване до 30 дни след изтриване.</p>
+<div class="card" id="trash"></div>
+</section>
+
+<section id="page-settings" class="page" hidden>
+<button class="secondary" onclick="showPage('more')">‹ Назад</button>
+<h2>Настройки</h2>
+<div class="card">
+<h3>Външен вид</h3>
+<select id="theme" onchange="setTheme(this.value)">
+<option value="dark">Тъмен режим</option>
+<option value="light">Светъл режим</option>
+<option value="system">Според телефона</option>
+</select>
+</div>
+<div class="card">
+<h3>Основна валута</h3>
+<p>EUR — Евро</p>
+</div>
+</section>
+
+</section>
+</main>
+
+<dialog id="editDialog"><form id="editForm"><div class="row"><h2>Редактирай операция</h2><button type="button" class="secondary" onclick="if(!busy)el('editDialog').close()">✕</button></div>
+<label>Наименование<input id="editName" required></label><label>Сума в евро<input id="editAmount" type="number" min="0.01" step="0.01" required></label><label>Дата<input id="editDate" type="date" required></label>
+<div id="editCategories"><label>Категория<select id="editCategory"></select></label><label>Подкатегория<select id="editSubcategory"></select></label></div>
+<label>Бележки<textarea id="editNotes" rows="3"></textarea></label><p class="muted">Бюджетите, видът на операцията и портфейлите остават непроменени.</p><p id="editError" role="alert"></p><button id="editSave" class="full" type="submit">Запази промените</button></form></dialog>
+<nav id="nav" class="nav" hidden>
+<button data-page="home" onclick="showPage('home')">
+<span>⌂</span>Начало
+</button>
+<button data-page="operations" onclick="showPage('operations')">
+<span>⇄</span>Операции
+</button>
+<button data-page="budgets" onclick="showPage('budgets')">
+<span>▣</span>Бюджети
+</button>
+<button data-page="stats" onclick="showPage('stats')">
+<span>◔</span>Анализи
+</button>
+<button data-page="more" onclick="showPage('more')">
+<span>☰</span>Още
+</button>
+</nav>
+
+<script>
+const db=window.supabase.createClient(
+'https://vhhnmoymvjluxiabuyok.supabase.co',
+'sb_publishable_Ip21qVAn7RXYM9qEb7JVoA_Ia-4OBVd'
+);
+
+const el=id=>document.getElementById(id);
+let user=null;
+let budgets=[];
+let records=[];
+let wallets=[];
+let refreshId=0;
+let walletRequest=0;
+let sessionId=0;
+let timer;
+let busy=false;
+
+const categories={
+income:[
+'Заплата','Допълнителен доход',
+'Бонус','Подарък','Инвестиции','Други'
+],
+expense:[
+'Храна','Квартира','Кредити','Транспорт',
+'Автомобил','Гориво','Сметки',
+'Интернет и телефон','Бебе','Здраве',
+'Дрехи','Развлечения','Почивки',
+'Инвестиции','Абонаменти','Други'
+]
+};
+
+const walletTypes={
+bank:'Банкова сметка',
+cash:'Пари в брой',
+savings:'Спестявания',
+investment:'Инвестиции',
+custom:'Друг'
+};
+
+const walletIcons={
+bank:'🏦',
+cash:'💵',
+savings:'🐷',
+investment:'📈',
+custom:'👛'
+};
+
+function msg(text){
+clearTimeout(timer);
+el('message').textContent=text;
+el('message').hidden=false;
+timer=setTimeout(()=>{
+el('message').hidden=true;
+},4500);
+}
+
+function fail(error){
+msg(error.message || String(error));
+}
+
+function money(value){
+return Number(value).toLocaleString('bg-BG',{
+minimumFractionDigits:2,
+maximumFractionDigits:2
+})+' €';
+}
+
+function today(){
+const d=new Date();
+return d.getFullYear()+'-'+
+String(d.getMonth()+1).padStart(2,'0')+'-'+
+String(d.getDate()).padStart(2,'0');
+}
+
+function setTheme(value){
+localStorage.setItem('pb_theme',value);
+el('theme').value=value;
+document.body.classList.toggle(
+'light',
+value==='light' ||
+(value==='system' &&
+matchMedia('(prefers-color-scheme: light)').matches)
+);
+}
+
+setTheme(localStorage.getItem('pb_theme') || 'dark');
+
+matchMedia('(prefers-color-scheme: light)')
+.addEventListener('change',()=>{
+if(el('theme').value==='system')setTheme('system');
+});
+
+function showPage(page){
+document.querySelectorAll('.page').forEach(p=>{
+p.hidden=p.id!=='page-'+page;
+});
+
+const mainPage=page==='trash'?'operations':
+['family','settings','wallets','archivedWallets'].includes(page)?'more':page;
+
+document.querySelectorAll('.nav button').forEach(b=>{
+b.classList.toggle('active',b.dataset.page===mainPage);
+});
+
+window.scrollTo(0,0);
+
+if(page==='family')loadInvitations();
+if(page==='wallets' || page==='archivedWallets')loadWallets();
+}
+
+function makeButton(label,action,style){
+const b=document.createElement('button');
+b.textContent=label;
+b.className=style || 'secondary';
+b.onclick=action;
+return b;
+}
+
+function loadCategories(){
+el('category').replaceChildren();
+for(const name of categories[el('type').value] || []){
+const option=document.createElement('option');
+option.textContent=name;
+option.value=name;
+el('category').append(option);
+}
+}
+
+function updateForm(){
+const transfer=el('type').value==='transfer';
+
+el('categoryField').hidden=transfer;
+el('destinationField').hidden=!transfer;
+
+el('walletLabel').textContent=transfer?
+'От портфейл':'Портфейл (незадължително)';
+
+loadCategories();
+fillWalletSelects();
+}
+
+function openForm(type){
+showPage('operations');
+el('transactionForm').hidden=false;
+el('type').value=type;
+el('txDate').value=today();
+el('txName').value=type==='transfer'?'Трансфер':'';
+el('amount').value='';
+updateForm();
+}
+
+function closeForm(){
+el('transactionForm').hidden=true;
+}
+
+function toggleWalletForm(){
+el('walletForm').hidden=!el('walletForm').hidden;
+}
+
+async function login(){
+const {error}=await db.auth.signInWithPassword({
+email:el('email').value.trim(),
+password:el('password').value
+});
+if(error)fail(error);
+}
+
+async function register(){
+const {error}=await db.auth.signUp({
+email:el('email').value.trim(),
+password:el('password').value,
+options:{
+data:{full_name:el('fullName').value.trim()},
+emailRedirectTo:'https://peradev02.github.io/Personal-budget-/v03.html'
+}
+});
+if(error)return fail(error);
+msg('Провери имейла си за потвърждение.');
+}
+
+async function logout(){
+const {error}=await db.auth.signOut();
+if(error)fail(error);
+}
+
+async function showSession(session){
+sessionId++;
+refreshId++;
+walletRequest++;
+user=session?.user || null;
+records=[];
+budgets=[];
+wallets=[];
+
+el('auth').hidden=!!user;
+el('app').hidden=!user;
+el('nav').hidden=!user;
+el('password').value='';
+el('budget').replaceChildren();
+el('budgetList').replaceChildren();
+el('invitations').replaceChildren();
+el('txName').value='';
+el('amount').value='';
+el('inviteEmail').value='';
+el('budgetName').value='';
+el('walletName').value='';
+el('openingBalance').value='0';
+el('walletForm').hidden=true;
+el('account').textContent='';
+
+renderWallets();
+renderTransactions();
+closeForm();
+
+if(!user)return;
+
+el('account').textContent=user.email;
+showPage('home');
+await refresh();
+}
+
+async function refresh(){
+if(!user)return;
+const sid=sessionId;
+const current=el('budget').value;
+
+const {data,error}=await db.from('budgets')
+.select('id,name,type,currency,owner_id')
+.eq('archived',false)
+.order('name');
+
+if(sid!==sessionId)return;
+if(error)return fail(error);
+
+budgets=data || [];
+el('budget').replaceChildren();
+
+for(const b of budgets){
+const option=document.createElement('option');
+option.value=b.id;
+option.textContent=b.name;
+el('budget').append(option);
+}
+
+if(budgets.some(b=>b.id===current)){
+el('budget').value=current;
+}
+
+renderBudgets();
+await loadWallets();
+if(sid!==sessionId)return;
+await loadTransactions();
+await loadInvitations();
+}
+
+function renderBudgets(){
+el('budgetList').replaceChildren();
+
+for(const b of budgets){
+const card=document.createElement('div');
+card.className='card';
+
+const title=document.createElement('h3');
+title.textContent=b.name;
+
+const detail=document.createElement('p');
+detail.className='muted';
+detail.textContent=(
+b.type==='family'?'Семеен':
+b.type==='personal'?'Личен':'Друг'
+)+' • '+b.currency;
+
+card.append(title,detail);
+
+card.append(makeButton('Отвори бюджет',()=>{
+el('budget').value=b.id;
+loadTransactions();
+showPage('home');
+},'full'));
+
+el('budgetList').append(card);
+}
+}
+
+async function createBudget(){
+if(!user || busy)return;
+
+const name=el('budgetName').value.trim();
+if(!name)return msg('Въведи име.');
+
+busy=true;
+try{
+const {error}=await db.from('budgets').insert({
+owner_id:user.id,
+name,
+type:el('budgetType').value,
+currency:'EUR'
+});
+if(error)return fail(error);
+
+el('budgetName').value='';
+msg('Бюджетът е създаден.');
+await refresh();
+}finally{busy=false;}
+}
+
+async function loadWallets(){
+if(!user)return;
+const sid=sessionId;
+const request=++walletRequest;
+
+const {data,error}=await db.rpc('get_wallet_balances');
+
+if(sid!==sessionId || request!==walletRequest)return;
+if(error)return fail(error);
+
+wallets=data || [];
+renderWallets();
+}
+
+function fillWalletSelects(){
+const active=wallets.filter(w=>!w.archived && w.currency==='EUR');
+const transfer=el('type').value==='transfer';
+
+for(const id of ['txWallet','destinationWallet']){
+const select=el(id);
+const old=select.value;
+select.replaceChildren();
+
+const empty=document.createElement('option');
+empty.value='';
+empty.textContent=transfer?
+'Избери портфейл':'Без портфейл';
+select.append(empty);
+
+for(const w of active){
+const option=document.createElement('option');
+option.value=w.wallet_id;
+option.textContent=w.name+' — '+money(w.current_balance);
+select.append(option);
+}
+
+if(active.some(w=>w.wallet_id===old)){
+select.value=old;
+}
+}
+}
+
+function renderWallets(){
+const active=wallets.filter(w=>!w.archived);
+const archived=wallets.filter(w=>w.archived);
+
+const total=active
+.filter(w=>w.currency==='EUR')
+.reduce((sum,w)=>sum+Number(w.current_balance),0);
+
+el('walletTotal').textContent=money(total);
+el('homeWalletTotal').textContent=money(total);
+
+el('walletList').replaceChildren();
+el('archivedWalletList').replaceChildren();
+
+for(const w of active){
+el('walletList').append(renderWallet(w));
+}
+
+for(const w of archived){
+el('archivedWalletList').append(renderWallet(w));
+}
+
+if(!active.length){
+el('walletList').textContent='Все още няма портфейли.';
+}
+
+if(!archived.length){
+el('archivedWalletList').textContent='Няма архивирани портфейли.';
+}
+
+fillWalletSelects();
+}
+
+function renderWallet(w){
+const card=document.createElement('div');
+card.className='card';
+
+const line=document.createElement('div');
+line.className='row';
+
+const icon=document.createElement('span');
+icon.className='wallet-icon';
+icon.textContent=walletIcons[w.type] || '👛';
+
+const info=document.createElement('div');
+info.style.flex='1';
+
+const title=document.createElement('strong');
+title.textContent=w.name;
+
+const type=document.createElement('p');
+type.className='muted';
+type.textContent=walletTypes[w.type] || 'Друг';
+
+info.append(title,type);
+
+const balance=document.createElement('div');
+balance.className='wallet-value';
+balance.textContent=money(w.current_balance);
+
+if(Number(w.current_balance)<0){
+balance.classList.add('red');
+}
+
+line.append(icon,info,balance);
+card.append(line);
+
+const opening=document.createElement('small');
+opening.textContent='Начално салдо: '+money(w.opening_balance);
+card.append(opening);
+
+if(Number(w.current_balance)<0){
+const warning=document.createElement('p');
+warning.className='red';
+warning.textContent='⚠ Отрицателна наличност';
+card.append(warning);
+}
+
+const actions=document.createElement('div');
+actions.className='actions';
+
+actions.append(makeButton(
+'Преименувай',
+()=>renameWallet(w)
+));
+
+actions.append(makeButton(
+w.archived?'Възстанови':'Архивирай',
+()=>archiveWallet(w)
+));
+
+card.append(actions);
+return card;
+}
+
+async function createWallet(){
+if(!user || busy)return;
+
+const name=el('walletName').value.trim();
+const opening=Number(el('openingBalance').value);
+
+if(!name || !Number.isFinite(opening)){
+return msg('Въведи име и валидно начално салдо.');
+}
+
+busy=true;
+try{
+const {error}=await db.from('wallets').insert({
+owner_id:user.id,
+name,
+type:el('walletType').value,
+currency:'EUR',
+opening_balance:opening
+});
+
+if(error)return fail(error);
+
+el('walletName').value='';
+el('openingBalance').value='0';
+el('walletForm').hidden=true;
+
+msg('Портфейлът е създаден.');
+await loadWallets();
+}finally{busy=false;}
+}
+
+async function renameWallet(w){
+if(!user || busy)return;
+
+const name=prompt('Ново име',w.name);
+
+if(name===null)return;
+if(!name.trim())return msg('Въведи име.');
+
+busy=true;
+try{
+const {error}=await db.from('wallets')
+.update({name:name.trim()})
+.eq('id',w.wallet_id)
+.eq('owner_id',user.id);
+
+if(error)return fail(error);
+
+msg('Името е променено.');
+await loadWallets();
+renderTransactions();
+}finally{busy=false;}
+}
+
+async function archiveWallet(w){
+if(!user || busy)return;
+
+if(!w.archived &&
+!confirm('Да архивирам ли портфейла? Операциите му ще се запазят.'))return;
+
+busy=true;
+try{
+const {error}=await db.from('wallets')
+.update({archived:!w.archived})
+.eq('id',w.wallet_id)
+.eq('owner_id',user.id);
+
+if(error)return fail(error);
+
+msg(w.archived?
+'Портфейлът е възстановен.':
+'Портфейлът е архивиран.');
+
+await loadWallets();
+}finally{busy=false;}
+}
+
+async function addTransaction(){
+if(!user || busy)return;
+
+const name=el('txName').value.trim();
+const amount=Number(el('amount').value);
+const type=el('type').value;
+const budget=el('budget').value;
+const wallet=el('txWallet').value || null;
+const destination=type==='transfer'?
+el('destinationWallet').value || null:null;
+
+if(!budget)return msg('Първо избери бюджет.');
+
+if(!name || !Number.isFinite(amount) || amount<=0){
+return msg('Въведи име и валидна сума.');
+}
+
+if(type==='transfer'){
+const selected=budgets.find(b=>b.id===budget);
+
+if(!selected || selected.type!=='personal' ||
+selected.owner_id!==user.id){
+return msg('За трансфер избери собствен личен бюджет.');
+}
+
+if(!wallet || !destination){
+return msg('Избери два портфейла.');
+}
+
+if(wallet===destination){
+return msg('Портфейлите трябва да са различни.');
+}
+}
+
+const source=wallets.find(w=>w.wallet_id===wallet);
+
+if(source && type!=='income' &&
+amount>Number(source.current_balance)){
+if(!confirm('Наличността може да стане отрицателна. Продължаваш ли?'))return;
+}
+
+busy=true;
+try{
+const {error}=await db.rpc('create_transaction',{
+p_name:name,
+p_type:type,
+p_amount:amount,
+p_budget_ids:[budget],
+p_wallet_id:wallet,
+p_destination_wallet_id:destination,
+p_category:type==='transfer'?null:el('category').value,
+p_date:el('txDate').value || today(),
+p_currency:'EUR'
+});
+
+if(error)return fail(error);
+
+el('txName').value='';
+el('amount').value='';
+closeForm();
+
+msg(type==='transfer'?
+'Трансферът е записан.':
+'Операцията е запазена.');
+
+await loadWallets();
+await loadTransactions();
+}finally{busy=false;}
+}
+
+async function loadTransactions(){
+const request=++refreshId;
+const budget=el('budget').value;
+
+records=[];
+renderTransactions();
+
+if(!user || !budget)return;
+
+const collected=[];
+let offset=0;
+
+while(true){
+const {data:links,error}=await db
+.from('transaction_budgets')
+.select('transaction_id')
+.eq('budget_id',budget)
+.order('transaction_id')
+.range(offset,offset+199);
+
+if(request!==refreshId || !user)return;
+if(error)return fail(error);
+if(!links || !links.length)break;
+
+const ids=links.map(x=>x.transaction_id);
+
+const {data,error:txError}=await db
+.from('transactions')
+.select('*')
+.in('id',ids);
+
+if(request!==refreshId || !user)return;
+if(txError)return fail(txError);
+
+collected.push(...(data || []));
+
+if(links.length<200)break;
+offset+=200;
+}
+
+records=collected.sort((a,b)=>
+b.transaction_date.localeCompare(a.transaction_date) ||
+b.created_at.localeCompare(a.created_at)
+);
+
+renderTransactions();
+}
+
+function walletName(id){
+return wallets.find(w=>w.wallet_id===id)?.name || '';
+}
+
+function renderItem(t,compact=false){
+const row=document.createElement('div');
+row.className='item';
+
+const line=document.createElement('div');
+line.className='row';
+
+const name=document.createElement('strong');
+name.textContent=t.name;
+
+const value=document.createElement('strong');
+
+value.className=t.type==='income'?'green':
+t.type==='expense'?'red':'muted';
+
+value.textContent=(
+t.type==='income'?'+':
+t.type==='expense'?'−':'⇄ '
+)+money(t.amount);
+
+line.append(name,value);
+row.append(line);
+
+const detail=document.createElement('p');
+detail.className='muted';
+
+let description=t.transaction_date+' • '+
+(t.type==='transfer'?'Трансфер':t.category || 'Други');
+
+const source=walletName(t.wallet_id);
+const destination=walletName(t.destination_wallet_id);
+
+if(source)description+=' • '+source;
+if(destination)description+=' → '+destination;
+
+detail.textContent=description;
+row.append(detail);
+
+if(compact)return row;
+
+const budget=budgets.find(b=>b.id===el('budget').value);
+
+const mayManage=t.created_by===user?.id ||
+budget?.owner_id===user?.id;
+
+if(!mayManage)return row;
+
+const actions=document.createElement('div');
+actions.className='actions';
+
+if(t.deleted_at){
+const age=Date.now()-new Date(t.deleted_at).getTime();
+
+if(age<=30*24*60*60*1000){
+actions.append(makeButton(
+'Възстанови',
+()=>restore(t.id)
+));
+}else{
+const expired=document.createElement('small');
+expired.textContent='Срокът за възстановяване е изтекъл.';
+actions.append(expired);
+}
+}else{
+actions.append(
+makeButton('Редактирай',()=>edit(t)),
+makeButton('Изтрий',()=>remove(t.id),'danger')
+);
+}
+
+row.append(actions);
+return row;
+}
+
+function renderTransactions(){
+const active=records.filter(t=>!t.deleted_at);
+let income=0;
+let expense=0;
+const totals=Object.create(null);
+
+for(const t of active){
+const amount=Number(t.amount);
+
+if(t.type==='income')income+=amount;
+
+if(t.type==='expense'){
+expense+=amount;
+const category=t.category || 'Други';
+totals[category]=(totals[category] || 0)+amount;
+}
+}
+
+el('balance').textContent=money(income-expense);
+el('income').textContent=money(income);
+el('expense').textContent=money(expense);
+
+el('recent').replaceChildren();
+el('transactions').replaceChildren();
+el('trash').replaceChildren();
+
+for(const t of active.slice(0,5)){
+el('recent').append(renderItem(t,true));
+}
+
+const search=el('search').value.toLowerCase();
+const filter=el('filter').value;
+
+for(const t of active){
+if(filter!=='all' && t.type!==filter)continue;
+
+if(!((t.name+' '+(t.category || ''))
+.toLowerCase().includes(search)))continue;
+
+el('transactions').append(renderItem(t));
+}
+
+for(const t of records.filter(t=>t.deleted_at)){
+el('trash').append(renderItem(t));
+}
+
+if(!el('recent').children.length){
+el('recent').textContent='Няма операции.';
+}
+
+if(!el('transactions').children.length){
+el('transactions').textContent='Няма операции.';
+}
+
+if(!el('trash').children.length){
+el('trash').textContent='Кошчето е празно.';
+}
+
+drawDonut('homeChart',totals,expense);
+drawDonut('statsChart',totals,expense);
+drawBars(income,expense);
+}
+
+function drawDonut(id,totals,total){
+const container=el(id);
+container.replaceChildren();
+
+if(total<=0){
+container.textContent='Все още няма разходи.';
+return;
+}
+
+const colors=[
+'#3b82f6','#22c55e','#f59e0b',
+'#a855f7','#ef4444','#06b6d4',
+'#ec4899','#64748b'
+];
+
+const entries=Object.entries(totals)
+.sort((a,b)=>b[1]-a[1]);
+
+let start=0;
+const parts=[];
+
+entries.forEach(([name,value],i)=>{
+const end=start+value/total*100;
+
+parts.push(
+colors[i%colors.length]+' '+start+'% '+end+'%'
+);
+
+start=end;
+});
+
+const donut=document.createElement('div');
+donut.className='donut';
+donut.style.background='conic-gradient('+parts.join(',')+')';
+
+const center=document.createElement('div');
+center.className='donut-center';
+
+const label=document.createElement('small');
+label.textContent='Разходи';
+
+const sum=document.createElement('strong');
+sum.textContent=money(total);
+
+center.append(label,sum);
+donut.append(center);
+container.append(donut);
+
+entries.forEach(([name,value],i)=>{
+const line=document.createElement('div');
+line.className='legend';
+
+const dot=document.createElement('span');
+dot.className='dot';
+dot.style.background=colors[i%colors.length];
+
+const title=document.createElement('span');
+title.textContent=name;
+title.style.flex='1';
+
+const amount=document.createElement('strong');
+amount.textContent=money(value)+' · '+
+Math.round(value/total*100)+'%';
+
+line.append(dot,title,amount);
+container.append(line);
+});
+}
+
+function drawBars(income,expense){
+const container=el('barChart');
+container.replaceChildren();
+
+const max=Math.max(income,expense,1);
+
+for(const [name,value,color] of [
+['Приходи',income,'#22c55e'],
+['Разходи',expense,'#ef4444']
+]){
+const title=document.createElement('div');
+title.className='row';
+
+const label=document.createElement('span');
+label.textContent=name;
+
+const sum=document.createElement('strong');
+sum.textContent=money(value);
+
+title.append(label,sum);
+
+const bar=document.createElement('div');
+bar.className='bar';
+
+const fill=document.createElement('div');
+fill.style.width=(value/max*100)+'%';
+fill.style.background=color;
+
+bar.append(fill);
+container.append(title,bar);
+}
+}
+
+async function edit(t){
+if(busy)return;
+
+const name=prompt('Наименование',t.name);
+if(name===null)return;
+
+const amount=prompt('Сума',t.amount);
+if(amount===null)return;
+
+if(!name.trim() ||
+!Number.isFinite(Number(amount)) ||
+Number(amount)<=0){
+return msg('Невалидни данни.');
+}
+
+const source=wallets.find(w=>w.wallet_id===t.wallet_id);
+
+if(source && t.type!=='income'){
+const projected=Number(source.current_balance)+
+Number(t.amount)-Number(amount);
+
+if(projected<0 &&
+!confirm('Наличността може да стане отрицателна. Продължаваш ли?'))return;
+}
+
+busy=true;
+try{
+const {error}=await db.rpc('update_transaction',{
+p_id:t.id,
+p_name:name.trim(),
+p_amount:Number(amount),
+p_date:t.transaction_date,
+p_category:t.category,
+p_subcategory:t.subcategory,
+p_notes:t.notes
+});
+
+if(error)return fail(error);
+
+msg('Операцията е редактирана.');
+await loadWallets();
+await loadTransactions();
+}finally{busy=false;}
+}
+
+async function remove(id){
+if(busy || !confirm('Да изтрия ли операцията?'))return;
+
+busy=true;
+try{
+const {error}=await db.rpc('delete_transaction',{
+p_id:id
+});
+
+if(error)return fail(error);
+
+msg('Операцията е преместена в кошчето.');
+await loadWallets();
+await loadTransactions();
+}finally{busy=false;}
+}
+
+async function restore(id){
+if(busy)return;
+
+busy=true;
+try{
+const {error}=await db.rpc('restore_transaction',{
+p_id:id
+});
+
+if(error)return fail(error);
+
+msg('Операцията е възстановена.');
+await loadWallets();
+await loadTransactions();
+}finally{busy=false;}
+}
+
+async function invite(){
+if(!user || busy)return;
+
+const budget=budgets.find(b=>b.id===el('budget').value);
+
+if(!budget || budget.type!=='family'){
+return msg('Избери семеен бюджет.');
+}
+
+const email=el('inviteEmail').value.trim();
+
+if(!email)return msg('Въведи имейл.');
+
+busy=true;
+try{
+const {error}=await db.rpc('create_budget_invitation',{
+p_budget_id:budget.id,
+p_email:email
+});
+
+if(error)return fail(error);
+
+el('inviteEmail').value='';
+msg('Поканата е създадена в приложението.');
+}finally{busy=false;}
+}
+
+async function loadInvitations(){
+if(!user)return;
+
+const sid=sessionId;
+const email=user.email;
+
+const {data,error}=await db.from('invitations')
+.select('id,email,status,expires_at')
+.eq('status','pending')
+.gt('expires_at',new Date().toISOString());
+
+if(sid!==sessionId)return;
+if(error)return fail(error);
+
+el('invitations').replaceChildren();
+
+const received=(data || []).filter(i=>
+i.email.toLowerCase()===email.toLowerCase()
+);
+
+for(const i of received){
+const row=document.createElement('div');
+row.className='item';
+
+const title=document.createElement('p');
+title.textContent='Покана за семеен бюджет';
+
+row.append(
+title,
+makeButton('Приеми',()=>accept(i.id),'full')
+);
+
+el('invitations').append(row);
+}
+
+if(!received.length){
+el('invitations').textContent='Няма нови покани.';
+}
+}
+
+async function accept(id){
+if(busy)return;
+
+busy=true;
+try{
+const {error}=await db.rpc('accept_budget_invitation',{
+p_invitation_id:id
+});
+
+if(error)return fail(error);
+
+msg('Поканата е приета.');
+await refresh();
+}finally{busy=false;}
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+if([
+'INITIAL_SESSION',
+'SIGNED_IN',
+'SIGNED_OUT',
+'USER_UPDATED'
+].includes(event)){
+setTimeout(()=>{
+if(event==='SIGNED_IN' &&
+user?.id===session?.user?.id)return;
+
+showSession(session);
+},0);
+}
+});
+
+document.addEventListener('visibilitychange',()=>{
+if(!document.hidden && user && !busy)refresh();
+});
+
+updateForm();
+el('txDate').value=today();
+</script>
+  
+<script>
+let customCategories = [];
+let categorySession = 0;
+
+const categoryIcons = [
+'📁','🍔','🏠','🚗','⛽','🛒',
+'👶','💊','💰','🎁','✈️','👕',
+'📱','🎮','🏋️','💳','🔧','📚'
+];
+
+const categoryColors = [
+'#3b82f6','#22c55e','#ef4444',
+'#f59e0b','#a855f7','#06b6d4',
+'#ec4899','#64748b'
+];
+
+const categoryPage = document.createElement('section');
+categoryPage.id = 'page-categories';
+categoryPage.className = 'page';
+categoryPage.hidden = true;
+
+categoryPage.innerHTML = `
+<button class="secondary"
+onclick="showPage('more')">‹ Назад</button>
+
+<h2>Моите категории</h2>
+
+<select id="manageCategoryType"
+onchange="renderCustomCategories()">
+<option value="expense">Разходи</option>
+<option value="income">Приходи</option>
+</select>
+
+<button class="full"
+onclick="newCustomCategory()">
++ Нова категория
+</button>
+
+<div id="customCategoryForm" class="card" hidden>
+
+<h3>Добави категория</h3>
+
+<input id="customCategoryName"
+placeholder="Наименование">
+
+<select id="customCategoryParent">
+<option value="">Основна категория</option>
+</select>
+
+<small>Иконка</small>
+<select id="customCategoryIcon"></select>
+
+<small>Цвят</small>
+<select id="customCategoryColor"></select>
+
+<button class="full"
+onclick="saveCustomCategory()">
+Запази
+</button>
+
+<button class="full secondary"
+onclick="el('customCategoryForm').hidden=true">
+Отказ
+</button>
+
+</div>
+
+<div id="customCategoryList"></div>
+
+<button class="full secondary"
+onclick="toggleArchivedCategories()">
+Покажи / скрий архивираните
+</button>
+
+<div id="archivedCategoryList" hidden></div>
+`;
+
+el('app').append(categoryPage);
+
+const categoryMenu = document.createElement('button');
+categoryMenu.className = 'menu';
+categoryMenu.textContent = 'Категории ›';
+
+categoryMenu.onclick = ()=>{
+showPage('categories');
+fetchCustomCategories();
+};
+
+const moreMenu = el('page-more')
+.querySelectorAll('.card')[1];
+
+moreMenu.prepend(categoryMenu);
+
+const subcategoryField = document.createElement('div');
+
+subcategoryField.id = 'subcategoryField';
+
+subcategoryField.innerHTML = `
+<small>Подкатегория</small>
+
+<select id="txSubcategory">
+<option value="">Без подкатегория</option>
+</select>
+
+<button type="button"
+class="full secondary"
+onclick="quickAddCategory(true)">
++ Нова подкатегория
+</button>
+`;
+
+el('categoryField').append(subcategoryField);
+
+const quickCategoryButton = document.createElement('button');
+
+quickCategoryButton.className = 'full secondary';
+quickCategoryButton.type = 'button';
+quickCategoryButton.textContent = '+ Нова категория';
+
+quickCategoryButton.onclick = ()=>{
+quickAddCategory(false);
+};
+
+el('category').after(quickCategoryButton);
+
+for(const icon of categoryIcons){
+const option = document.createElement('option');
+option.value = icon;
+option.textContent = icon;
+el('customCategoryIcon').append(option);
+}
+
+const colorNames = [
+'Син','Зелен','Червен','Оранжев',
+'Лилав','Тюркоазен','Розов','Сив'
+];
+
+categoryColors.forEach((color,i)=>{
+const option = document.createElement('option');
+option.value = color;
+option.textContent = colorNames[i];
+el('customCategoryColor').append(option);
+});
+
+async function fetchCustomCategories(){
+
+const request = ++categorySession;
+const currentUser = user?.id;
+
+if(!currentUser){
+customCategories = [];
+return;
+}
+
+const collected = [];
+let offset = 0;
+
+while(true){
+
+const {data,error} = await db
+.from('categories')
+.select('*')
+.eq('owner_id',currentUser)
+.order('id')
+.range(offset,offset+199);
+
+if(request !== categorySession ||
+user?.id !== currentUser)return;
+
+if(error)return fail(error);
+
+collected.push(...(data || []));
+
+if(!data || data.length < 200)break;
+
+offset += 200;
+}
+
+customCategories = collected;
+
+renderCustomCategories();
+loadCategories();
+}
+
+function activeCategories(type){
+
+return customCategories.filter(c=>
+c.type === type && !c.archived
+);
+}
+
+function addCategoryOption(select,value,label){
+
+const option = document.createElement('option');
+
+option.value = value;
+option.textContent = label;
+
+select.append(option);
+}
+
+loadCategories = function(){
+
+const type = el('type').value;
+const select = el('category');
+const old = select.value;
+
+select.replaceChildren();
+
+const active = activeCategories(type);
+
+const roots = active
+.filter(c=>!c.parent_id)
+.sort((a,b)=>
+Number(b.is_favorite)-Number(a.is_favorite) ||
+a.name.localeCompare(b.name,'bg')
+);
+
+const names = new Set();
+
+for(const c of roots){
+
+addCategoryOption(
+select,
+c.name,
+(c.is_favorite?'⭐ ':'')+
+(c.icon || '📁')+' '+c.name
+);
+
+names.add(c.name);
+}
+
+for(const name of categories[type] || []){
+
+if(names.has(name))continue;
+
+const archived = customCategories.some(c=>
+c.type===type &&
+!c.parent_id &&
+c.name===name &&
+c.archived
+);
+
+if(!archived){
+addCategoryOption(select,name,name);
+}
+}
+
+if([...select.options].some(o=>o.value===old)){
+select.value=old;
+}
+
+loadSubcategories();
+};
+
+function loadSubcategories(){
+
+const select = el('txSubcategory');
+const old = select.value;
+
+select.replaceChildren();
+
+addCategoryOption(
+select,'','Без подкатегория'
+);
+
+const type = el('type').value;
+
+const parent = activeCategories(type)
+.find(c=>
+!c.parent_id &&
+c.name===el('category').value
+);
+
+if(parent){
+
+const children = activeCategories(type)
+.filter(c=>c.parent_id===parent.id)
+.sort((a,b)=>
+Number(b.is_favorite)-Number(a.is_favorite) ||
+a.name.localeCompare(b.name,'bg')
+);
+
+for(const c of children){
+
+addCategoryOption(
+select,
+c.name,
+(c.is_favorite?'⭐ ':'')+
+(c.icon || '📁')+' '+c.name
+);
+}
+}
+
+if([...select.options].some(o=>o.value===old)){
+select.value=old;
+}
+}
+
+el('category').addEventListener(
+'change',loadSubcategories
+);
+
+function newCustomCategory(){
+
+el('customCategoryForm').hidden=false;
+el('customCategoryName').value='';
+
+const select = el('customCategoryParent');
+
+select.replaceChildren();
+
+addCategoryOption(
+select,'','Основна категория'
+);
+
+const type = el('manageCategoryType').value;
+
+const names = new Set();
+
+for(const c of activeCategories(type)){
+
+if(c.parent_id)continue;
+
+addCategoryOption(
+select,c.name,c.name
+);
+
+names.add(c.name);
+}
+
+for(const name of categories[type] || []){
+
+if(names.has(name))continue;
+
+const archived = customCategories.some(c=>
+c.type===type &&
+!c.parent_id &&
+c.name===name &&
+c.archived
+);
+
+if(!archived){
+addCategoryOption(select,name,name);
+}
+}
+}
+
+el('manageCategoryType').addEventListener(
+'change',()=>{
+el('customCategoryForm').hidden=true;
+}
+);
+
+async function insertCustomCategory(
+name,type,parentId=null,
+icon='📁',color='#3b82f6'
+){
+
+if(!user)throw new Error('Не си влязъл в профила.');
+
+name=name.trim();
+
+if(!name)throw new Error('Въведи име.');
+
+const duplicate = customCategories.find(c=>
+c.type===type &&
+c.parent_id===parentId &&
+c.name.toLowerCase()===name.toLowerCase()
+);
+
+if(duplicate){
+
+if(duplicate.archived){
+throw new Error(
+'Категорията е архивирана. Възстанови я.'
+);
+}
+
+throw new Error('Категорията вече съществува.');
+}
+
+const {data,error}=await db
+.from('categories')
+.insert({
+owner_id:user.id,
+name,
+type,
+parent_id:parentId,
+icon,
+color,
+is_favorite:false,
+archived:false
+})
+.select()
+.single();
+
+if(error)throw error;
+
+customCategories.push(data);
+
+return data;
+}
+
+async function ensureParent(name,type){
+
+const existing = customCategories.find(c=>
+c.type===type &&
+!c.parent_id &&
+c.name===name
+);
+
+if(existing){
+
+if(existing.archived){
+throw new Error('Категорията е архивирана.');
+}
+
+return existing.id;
+}
+
+const parent = await insertCustomCategory(
+name,type
+);
+
+return parent.id;
+}
+
+async function saveCustomCategory(){
+
+if(!user || busy)return;
+
+const name=el('customCategoryName').value.trim();
+
+if(!name)return msg('Въведи име.');
+
+busy=true;
+
+try{
+
+const type=el('manageCategoryType').value;
+
+const parentName=el('customCategoryParent').value;
+
+const parentId=parentName?
+await ensureParent(parentName,type):null;
+
+await insertCustomCategory(
+name,
+type,
+parentId,
+el('customCategoryIcon').value,
+el('customCategoryColor').value
+);
+
+el('customCategoryForm').hidden=true;
+
+await fetchCustomCategories();
+
+msg('Категорията е добавена.');
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+}
+
+async function quickAddCategory(isChild){
+
+if(!user || busy)return;
+
+const type=el('type').value;
+
+if(type==='transfer')return;
+
+const parentName=el('category').value;
+
+if(isChild && !parentName){
+return msg('Първо избери категория.');
+}
+
+const name=prompt(
+isChild?
+'Име на новата подкатегория':
+'Име на новата категория'
+);
+
+if(name===null || !name.trim())return;
+
+busy=true;
+
+try{
+
+const parentId=isChild?
+await ensureParent(parentName,type):null;
+
+await insertCustomCategory(
+name.trim(),type,parentId
+);
+
+await fetchCustomCategories();
+
+el('category').value=isChild?
+parentName:name.trim();
+
+loadSubcategories();
+
+if(isChild){
+el('txSubcategory').value=name.trim();
+}
+
+msg('Категорията е добавена.');
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+}
+
+function renderCustomCategories(){
+
+const type=el('manageCategoryType').value;
+
+const list=el('customCategoryList');
+const archived=el('archivedCategoryList');
+
+list.replaceChildren();
+archived.replaceChildren();
+
+const active=activeCategories(type);
+
+const roots=active
+.filter(c=>!c.parent_id)
+.sort((a,b)=>
+Number(b.is_favorite)-Number(a.is_favorite) ||
+a.name.localeCompare(b.name,'bg')
+);
+
+for(const c of roots){
+
+const card=document.createElement('div');
+card.className='card';
+
+card.append(renderCategoryRow(c));
+
+for(const child of active.filter(
+x=>x.parent_id===c.id
+)){
+
+const nested=renderCategoryRow(child);
+
+nested.style.marginLeft='18px';
+
+card.append(nested);
+}
+
+card.append(makeButton(
+'+ Подкатегория',
+()=>addChildCategory(c),
+'full secondary'
+));
+
+list.append(card);
+}
+
+const standard=document.createElement('div');
+standard.className='card';
+
+const title=document.createElement('h3');
+title.textContent='Стандартни категории';
+
+standard.append(title);
+
+for(const name of categories[type] || []){
+
+if(customCategories.some(c=>
+c.type===type &&
+!c.parent_id &&
+c.name===name
+))continue;
+
+const row=document.createElement('div');
+row.className='row item';
+
+const label=document.createElement('span');
+label.textContent=name;
+
+row.append(
+label,
+makeButton(
+'Персонализирай',
+()=>customizeStandard(name,type)
+)
+);
+
+standard.append(row);
+}
+
+list.append(standard);
+
+for(const c of customCategories.filter(
+x=>x.type===type && x.archived
+)){
+
+const card=document.createElement('div');
+card.className='card';
+
+card.append(renderCategoryRow(c));
+
+archived.append(card);
+}
+
+if(!archived.children.length){
+archived.textContent='Няма архивирани категории.';
+}
+}
+
+function renderCategoryRow(c){
+
+const row=document.createElement('div');
+row.className='item';
+
+const line=document.createElement('div');
+line.className='row';
+
+const title=document.createElement('strong');
+
+title.textContent=
+(c.icon || '📁')+' '+c.name;
+
+if(categoryColors.includes(c.color)){
+title.style.color=c.color;
+}
+
+const star=makeButton(
+c.is_favorite?'★':'☆',
+()=>changeCategory(c,{
+is_favorite:!c.is_favorite
+})
+);
+
+line.append(title,star);
+row.append(line);
+
+const actions=document.createElement('div');
+actions.className='actions';
+
+actions.append(makeButton(
+'Редактирай',
+()=>editCustomCategory(c)
+));
+
+actions.append(makeButton(
+c.archived?'Възстанови':'Архивирай',
+()=>archiveCustomCategory(c)
+));
+
+row.append(actions);
+
+return row;
+}
+
+async function changeCategory(c,values){
+
+if(!user || busy)return;
+
+busy=true;
+
+try{
+
+const {error}=await db
+.from('categories')
+.update(values)
+.eq('id',c.id)
+.eq('owner_id',user.id);
+
+if(error)throw error;
+
+await fetchCustomCategories();
+
+msg('Промяната е запазена.');
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+}
+
+async function editCustomCategory(c){
+
+const name=prompt('Наименование',c.name);
+
+if(name===null || !name.trim())return;
+
+const icon=prompt(
+'Иконка (емоджи)',
+c.icon || '📁'
+);
+
+if(icon===null)return;
+
+const color=prompt(
+'Цвят (HEX код)',
+c.color || '#3b82f6'
+);
+
+if(color===null)return;
+
+if(!/^#[0-9a-fA-F]{6}$/.test(color)){
+return msg('Невалиден цвят.');
+}
+
+await changeCategory(c,{
+name:name.trim(),
+icon:icon.trim() || '📁',
+color
+});
+}
+
+async function archiveCustomCategory(c){
+
+if(!c.archived &&
+!confirm('Да архивирам ли категорията?'))return;
+
+if(c.archived && c.parent_id){
+
+const parent=customCategories.find(
+x=>x.id===c.parent_id
+);
+
+if(parent?.archived){
+return msg('Първо възстанови основната категория.');
+}
+}
+
+await changeCategory(c,{
+archived:!c.archived
+});
+}
+
+async function addChildCategory(c){
+
+if(!user || busy)return;
+
+const name=prompt('Име на подкатегорията');
+
+if(name===null || !name.trim())return;
+
+busy=true;
+
+try{
+
+await insertCustomCategory(
+name.trim(),c.type,c.id
+);
+
+await fetchCustomCategories();
+
+msg('Подкатегорията е добавена.');
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+}
+
+async function customizeStandard(name,type){
+
+if(!user || busy)return;
+
+busy=true;
+
+try{
+
+await ensureParent(name,type);
+
+await fetchCustomCategories();
+
+msg('Категорията вече може да се персонализира.');
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+}
+
+function toggleArchivedCategories(){
+
+const section=el('archivedCategoryList');
+
+section.hidden=!section.hidden;
+}
+
+const previousShowSession=showSession;
+
+showSession=async function(session){
+
+categorySession++;
+customCategories=[];
+
+await previousShowSession(session);
+
+if(user)await fetchCustomCategories();
+};
+
+const previousRefresh=refresh;
+
+refresh=async function(){
+
+await previousRefresh();
+
+if(user)await fetchCustomCategories();
+};
+
+const previousShowPage=showPage;
+
+showPage=function(page){
+
+previousShowPage(page);
+
+if(page==='categories'){
+
+document.querySelectorAll('.nav button')
+.forEach(b=>{
+b.classList.toggle(
+'active',b.dataset.page==='more'
+);
+});
+
+fetchCustomCategories();
+}
+};
+
+const previousOpenForm=openForm;
+
+openForm=function(type){
+
+previousOpenForm(type);
+
+el('txSubcategory').value='';
+
+if(user)fetchCustomCategories();
+};
+
+addTransaction=async function(){
+
+if(!user || busy)return;
+
+const name=el('txName').value.trim();
+const amount=Number(el('amount').value);
+const type=el('type').value;
+const budget=el('txBudget').value;
+const second=type==='transfer'?'':el('txSecondBudget').value;
+const selectedBudget=budgets.find(x=>x.id===budget);
+if(!selectedBudget || !eligibleTxBudgets().some(x=>x.id===budget))return msg('Избери валиден бюджет.');
+if(second && !eligibleSecondBudgets().some(x=>x.id===second))return msg('Избери валиден допълнителен бюджет.');
+const wallet=el('txWallet').value || null;
+
+const destination=type==='transfer'?
+el('destinationWallet').value || null:null;
+
+if(!budget)return msg('Първо избери бюджет.');
+
+if(!name ||
+!Number.isFinite(amount) ||
+amount<=0){
+return msg('Въведи име и валидна сума.');
+}
+
+if(type==='transfer'){
+
+const selected=budgets.find(b=>b.id===budget);
+
+if(!selected ||
+selected.type!=='personal' ||
+selected.owner_id!==user.id){
+return msg('Избери собствен личен бюджет.');
+}
+
+if(!wallet || !destination ||
+wallet===destination){
+return msg('Избери два различни портфейла.');
+}
+}
+
+const source=wallets.find(
+w=>w.wallet_id===wallet
+);
+
+if(source && type!=='income' &&
+amount>Number(source.current_balance)){
+
+if(!confirm(
+'Наличността може да стане отрицателна. Продължаваш ли?'
+))return;
+}
+
+busy=true;
+
+try{
+
+const {error}=await db.rpc(
+'create_transaction',{
+p_name:name,
+p_type:type,
+p_amount:amount,
+p_budget_ids:second?[budget,second]:[budget],
+p_wallet_id:wallet,
+p_destination_wallet_id:destination,
+p_category:type==='transfer'?
+null:el('category').value,
+p_subcategory:type==='transfer'?
+null:el('txSubcategory').value || null,
+p_date:el('txDate').value || today(),
+p_currency:'EUR'
+});
+
+if(error)throw error;
+
+el('txName').value='';
+el('amount').value='';
+el('txSubcategory').value='';
+
+closeForm();
+
+msg('Операцията е запазена.');
+
+await loadWallets();
+await loadTransactions();
+
+}catch(error){
+fail(error);
+}finally{
+busy=false;
+}
+};
+
+const previousRenderItem=renderItem;
+
+renderItem=function(t,compact=false){
+
+const row=previousRenderItem(t,compact);
+
+if(t.subcategory){
+
+const detail=row.querySelector('p');
+
+if(detail){
+detail.textContent+=' • '+t.subcategory;
+}
+}
+
+if(t.created_by!==user?.id &&
+(t.wallet_id || t.destination_wallet_id)){
+
+row.querySelector('.actions')?.remove();
+}
+
+return row;
+};
+
+if(user)fetchCustomCategories();
+
+</script>
+
+
+<script>
+function eligibleTxBudgets(){
+ return budgets.filter(b=>b.currency==='EUR' && (el('type').value!=='transfer' || (b.type==='personal' && b.owner_id===user?.id)));
+}
+function eligibleSecondBudgets(){
+ const first=budgets.find(b=>b.id===el('txBudget').value);
+ if(!first || el('type').value==='transfer')return [];
+ if(first.type==='personal' && first.owner_id===user?.id)return budgets.filter(b=>b.type==='family' && b.currency===first.currency);
+ if(first.type==='family')return budgets.filter(b=>b.type==='personal' && b.owner_id===user?.id && b.currency===first.currency);
+ return [];
+}
+function fillSecondBudget(reset=false){
+ const select=el('txSecondBudget'), old=reset?'':select.value;
+ const choices=eligibleSecondBudgets();
+ select.replaceChildren(new Option('Само избрания бюджет',''));
+ for(const b of choices)select.add(new Option(b.name,b.id));
+ if(choices.some(b=>b.id===old))select.value=old;
+ el('secondBudgetField').hidden=!choices.length;
+ el('sharedBudgetNotice').hidden=!select.value;
+}
+function fillTxBudgets(reset=false){
+ const select=el('txBudget'), old=reset?el('budget').value:select.value;
+ const choices=eligibleTxBudgets();
+ select.replaceChildren(new Option('Избери бюджет',''));
+ for(const b of choices)select.add(new Option(b.name,b.id));
+ if(choices.some(b=>b.id===old))select.value=old;
+ fillSecondBudget(reset);
+}
+el('txSecondBudget').addEventListener('change',()=>{el('sharedBudgetNotice').hidden=!el('txSecondBudget').value;});
+const multiOpenForm=openForm;
+openForm=function(type){multiOpenForm(type);fillTxBudgets(true);};
+const multiUpdateForm=updateForm;
+updateForm=function(){multiUpdateForm();fillTxBudgets(true);};
+const multiRefresh=refresh;
+refresh=async function(){await multiRefresh();if(user && !el('transactionForm').hidden)fillTxBudgets();};
+</script>
+
+<script>
+
+let editingV4=null;
+function historyRows(){
+ const query=el('search').value.trim().toLocaleLowerCase('bg');
+ const type=el('filter').value,cat=el('historyCategory').value,from=el('historyFrom').value,to=el('historyTo').value;
+ if(from && to && from>to)return [];
+ const rows=records.filter(t=>!t.deleted_at && (type==='all'||type===t.type) && (!cat||cat===(t.category||'')) && (!from||t.transaction_date>=from) && (!to||t.transaction_date<=to) && (!query||[t.name,t.category,t.subcategory,t.notes,t.amount,String(t.amount).replace('.',','),Number(t.amount).toFixed(2),walletName(t.wallet_id)].filter(x=>x!=null).join(' ').toLocaleLowerCase('bg').includes(query)));
+ const dateSort=(a,b)=>String(b.transaction_date).localeCompare(String(a.transaction_date))||String(b.created_at).localeCompare(String(a.created_at));
+ const sort=el('historySort').value;
+ return rows.sort((a,b)=>sort==='old'?-dateSort(a,b):sort==='high'?Number(b.amount)-Number(a.amount)||dateSort(a,b):sort==='low'?Number(a.amount)-Number(b.amount)||dateSort(a,b):sort==='name'?String(a.name).localeCompare(String(b.name),'bg')||dateSort(a,b):dateSort(a,b));
+}
+function refreshHistoryCategories(){
+ const select=el('historyCategory'),old=select.value;
+ const names=[...new Set(records.filter(t=>!t.deleted_at&&t.category).map(t=>t.category))].sort((a,b)=>a.localeCompare(b,'bg'));
+ if(old&&!names.includes(old))names.push(old);
+ select.replaceChildren(new Option('Всички категории',''));
+ names.forEach(n=>select.add(new Option(n,n))); if(names.includes(old))select.value=old;
+}
+function renderHistoryV4(){
+ const box=el('transactions'),rows=historyRows();box.replaceChildren();box.classList.toggle('compact-history',el('historyView').value==='compact');
+ el('historyCount').textContent=rows.length+' показани операции';
+ if(el('historyFrom').value && el('historyTo').value && el('historyFrom').value>el('historyTo').value){box.textContent='Началната дата трябва да е преди крайната.';return;}
+ for(const t of rows){const row=renderItem(t);if(el('historyView').value==='compact'){const detail=row.querySelector('p');if(detail)detail.textContent=t.transaction_date+' • '+(t.category|| (t.type==='transfer'?'Трансфер':'Други'));}if(el('historyView').value==='detail'&&t.notes){const note=document.createElement('p');note.textContent=t.notes;note.className='muted';row.append(note);}box.append(row);}
+ if(!rows.length)box.textContent='Няма операции по тези филтри.';
+}
+function resetHistory(){el('search').value='';el('filter').value='all';el('historyFrom').value='';el('historyTo').value='';el('historyCategory').value='';el('historySort').value='new';renderHistoryV4();}
+function renderAnalysisV4(){
+ const month=el('analysisMonth').value;let income=0,expense=0;const totals=Object.create(null);
+ for(const t of records){if(t.deleted_at||(month&&!String(t.transaction_date).startsWith(month+'-')))continue;const n=Number(t.amount);if(t.type==='income')income+=n;if(t.type==='expense'){expense+=n;const c=t.category||'Други';totals[c]=(totals[c]||0)+n;}}
+ el('analysisPeriod').textContent=month?'Период: '+month:'Всички периоди';el('monthIncome').textContent=money(income);el('monthExpense').textContent=money(expense);el('monthBalance').textContent=money(income-expense);drawBars(income,expense);drawDonut('statsChart',totals,expense);
+}
+function currentMonth(){el('analysisMonth').value=today().slice(0,7);renderAnalysisV4();}
+function allMonths(){el('analysisMonth').value='';renderAnalysisV4();}
+const renderBeforeV4=renderTransactions;
+renderTransactions=function(){renderBeforeV4();refreshHistoryCategories();renderHistoryV4();renderAnalysisV4();};
+for(const id of ['historyFrom','historyTo','historyCategory','historySort','historyView'])el(id).addEventListener('change',renderHistoryV4);
+el('analysisMonth').addEventListener('change',renderAnalysisV4);
+function exportHistory(){
+ if(!user)return;const rows=historyRows();if(!rows.length)return msg('Няма операции за експорт.');
+ const cell=(value,text=true)=>{let v=String(value??'');if(text&&/^[\s]*[=+\-@\t\r\n]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+ const lines=[['Дата','Вид','Наименование','Сума','Валута','Категория','Подкатегория','Портфейл','Към портфейл','Бележки'].map(x=>cell(x)).join(';')];
+ const types={income:'Приход',expense:'Разход',transfer:'Трансфер'};
+ for(const t of rows)lines.push([cell(t.transaction_date),cell(types[t.type]||t.type),cell(t.name),cell(Number(t.amount).toFixed(2).replace('.',','),false),cell(t.currency||'EUR'),cell(t.category),cell(t.subcategory),cell(walletName(t.wallet_id)),cell(walletName(t.destination_wallet_id)),cell(t.notes)].join(';'));
+ const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='budget-'+today()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function fillEditSubcategories(existing=''){
+ if(!editingV4)return;const t=editingV4.tx,cat=el('editCategory').value,select=el('editSubcategory');
+ const parent=activeCategories(t.type).find(c=>!c.parent_id&&c.name===cat);const names=parent?activeCategories(t.type).filter(c=>c.parent_id===parent.id).map(c=>c.name):[];
+ if(existing&&!names.includes(existing))names.push(existing);select.replaceChildren(new Option('Без подкатегория',''));[...new Set(names)].forEach(n=>select.add(new Option(n,n)));select.value=existing;
+}
+edit=function(t){
+ if(!user||busy||t.deleted_at)return;
+ editingV4={tx:t,userId:user.id};el('editName').value=t.name;el('editAmount').value=t.amount;el('editDate').value=t.transaction_date;el('editNotes').value=t.notes||'';el('editError').textContent='';el('editCategories').hidden=t.type==='transfer';
+ const names=[...new Set([...(categories[t.type]||[]).filter(n=>!customCategories.some(c=>c.type===t.type&&!c.parent_id&&c.name===n&&c.archived)),...activeCategories(t.type).filter(c=>!c.parent_id).map(c=>c.name),t.category||''])];
+ const select=el('editCategory');select.replaceChildren();names.forEach(n=>select.add(new Option(n||'Без категория',n)));select.value=t.category||'';fillEditSubcategories(t.subcategory||'');el('editDialog').showModal();
+};
+el('editCategory').addEventListener('change',()=>fillEditSubcategories());
+el('editDialog').addEventListener('close',()=>{editingV4=null;el('editForm').reset();el('editError').textContent='';});
+el('editDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+el('editForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!editingV4||busy||user?.id!==editingV4.userId)return;const t=editingV4.tx,name=el('editName').value.trim(),amount=Number(el('editAmount').value),date=el('editDate').value;
+ if(!name||!Number.isFinite(amount)||amount<=0||!date){el('editError').textContent='Попълни валидно име, сума и дата.';return;}
+ const source=wallets.find(w=>w.wallet_id===t.wallet_id);if(source&&t.type!=='income'&&Number(source.current_balance)+Number(t.amount)-amount<0&&!confirm('Наличността може да стане отрицателна. Продължаваш ли?'))return;
+ busy=true;el('editSave').disabled=true;el('editError').textContent='';
+ try{const {error}=await db.rpc('update_transaction',{p_id:t.id,p_name:name,p_amount:amount,p_date:date,p_category:t.type==='transfer'?null:el('editCategory').value||null,p_subcategory:t.type==='transfer'?null:el('editSubcategory').value||null,p_notes:el('editNotes').value.trim()||null});if(error)throw error;el('editDialog').close();msg('Операцията е редактирана.');await loadWallets();await loadTransactions();}catch(error){el('editError').textContent=error.message||String(error);fail(error);}finally{busy=false;el('editSave').disabled=false;}
+});
+const sessionBeforeV4=showSession;
+showSession=async function(session){if(el('editDialog').open)el('editDialog').close();resetHistory();el('analysisMonth').value=today().slice(0,7);await sessionBeforeV4(session);};
+el('analysisMonth').value=today().slice(0,7);
+
+</script>
+</body>
+</html>
