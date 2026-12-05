@@ -5219,17 +5219,18 @@ if(version){
 })();
 </script>
 
-</style>
 
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" type="image/png" href="./icon-192.png">
-<meta name="theme-color" content="#172554">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Budget">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+document.title = 'Personal Budget V1.1';
 
-</head>
+document.querySelector('#app header small').textContent = 'V1.1';
+
+document.querySelectorAll('#pb9Settings p').forEach(e => {
+    if(e.textContent.trim().startsWith('Personal Budget V')){
+        e.textContent = 'Personal Budget V1.1';
+    }
+});
+</script>
 
 </body>
-</html>
+
