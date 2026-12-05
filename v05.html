@@ -2776,5 +2776,742 @@ function p5ResetHistory(){resetHistory();if(user)localStorage.removeItem('pb_sor
 el('planMonth').value=today().slice(0,7);el('scheduleDate').value=today();p5FillCategories();
 </script>
 
+<style>
+.s6-line {
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:12px;
+    margin:10px 0;
+}
+.s6-fields {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:7px;
+}
+.s6-fields input,.s6-fields select {
+    min-width:0;
+    padding:9px;
+}
+.s6-stat {
+    border-bottom:1px solid var(--border);
+    padding:12px 0;
+}
+#s6Total {
+    font-size:26px;
+    font-weight:bold;
+    text-align:right;
+}
+</style>
+
+<script>
+(function(){
+
+const page=document.createElement('section');
+page.id='page-shop';
+page.className='page';
+page.hidden=true;
+
+page.innerHTML=`
+<button class="secondary" onclick="showPage('more')">
+    ‹ Назад
+</button>
+
+<h2>🛒 Магазин</h2>
+
+<button class="full" id="s6New">
+    + Нова покупка
+</button>
+
+<form id="s6Form" class="card" hidden>
+
+    <h3 id="s6Title">Нова покупка</h3>
+
+    <small>Магазин</small>
+    <input id="s6Store" list="s6Stores"
+           placeholder="Например Lidl"
+           maxlength="150" required>
+
+    <datalist id="s6Stores"></datalist>
+    <datalist id="s6Products"></datalist>
+
+    <small>Дата</small>
+    <input id="s6Date" type="date" required>
+
+    <small>Категория</small>
+    <select id="s6Category" required></select>
+
+    <small>Портфейл</small>
+    <select id="s6Wallet"></select>
+
+    <h3>Продукти</h3>
+
+    <div id="s6Lines"></div>
+
+    <button type="button" class="full secondary" id="s6Add">
+        + Добави продукт
+    </button>
+
+    <p class="muted" id="s6Subtotal">
+        Сума на продуктите: 0,00 €
+    </p>
+
+    <label style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" id="s6Manual"
+               style="width:22px">
+        Ръчно въвеждане на общата сума
+    </label>
+
+    <small>Общо платено (€)</small>
+    <input id="s6Total" type="number"
+           min="0.01" step="0.01"
+           value="0.00" readonly required>
+
+    <p id="s6Adjustment" class="muted"></p>
+    <p id="s6Error" class="red"></p>
+
+    <button type="submit" class="full" id="s6Save">
+        Потвърди покупката
+    </button>
+
+    <button type="button" class="full secondary" id="s6Cancel">
+        Отказ
+    </button>
+
+</form>
+
+<div class="card">
+    <h3>Покупки</h3>
+
+    <small>Период</small>
+    <input type="month" id="s6Month">
+
+    <button id="s6All" class="full secondary">
+        Всички периоди
+    </button>
+
+    <input id="s6Search" placeholder="Търси магазин или продукт">
+
+    <div class="grid">
+        <div>
+            <small>Общо похарчени</small>
+            <h2 id="s6Spent">0,00 €</h2>
+        </div>
+        <div>
+            <small>Брой покупки</small>
+            <h2 id="s6Count">0</h2>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>История на покупките</h3>
+    <div id="s6History"></div>
+</div>
+
+<div class="card">
+    <h3>Разходи по магазини</h3>
+    <div id="s6ShopStats"></div>
+</div>
+
+<div class="card">
+    <h3>Статистика по продукти</h3>
+    <div id="s6ProductStats"></div>
+</div>
+`;
+
+el('app').append(page);
+
+el('page-more').insertBefore(
+    makeButton('🛒 Магазин',()=>showPage('shop'),'full secondary'),
+    el('page-more').children[1]
+);
+
+el('page-home').append(
+    makeButton(
+        '🛒 Магазин и покупки',
+        ()=>showPage('shop'),
+        'full secondary'
+    )
+);
+
+let editing=null;
+let token=null;
+let formScope='';
+let saving=false;
+
+const scope=()=>user
+    ? user.id+'|'+el('budget').value
+    : '';
+
+const ready=()=>!!user
+    && !!el('budget').value
+    && p5ActualKey===p5Scope();
+
+const norm=s=>String(s||'').trim().toLocaleLowerCase('bg');
+
+function make(tag,text,cls){
+    const n=document.createElement(tag);
+    if(text!=null)n.textContent=text;
+    if(cls)n.className=cls;
+    return n;
+}
+
+function purchaseRows(){
+    return ready()?records.filter(t=>
+        !t.deleted_at &&
+        Array.isArray(t.shop_items) &&
+        t.shop_store
+    ):[];
+}
+
+function cents(q,p){
+    return Math.round(
+        Math.round(q*1000)*Math.round(p*100)/1000
+    );
+}
+
+function getItems(){
+    return [...el('s6Lines').children].map(r=>({
+        name:r.querySelector('.s6-name').value.trim(),
+        qty:Number(r.querySelector('.s6-qty').value),
+        price:Number(r.querySelector('.s6-price').value),
+        unit:r.querySelector('.s6-unit').value
+    }));
+}
+
+function calculate(){
+    const items=getItems();
+    let subtotal=0;
+
+    [...el('s6Lines').children].forEach((r,index)=>{
+        const i=items[index];
+        const c=Number.isFinite(i.qty)&&
+                Number.isFinite(i.price)&&
+                i.qty>0&&i.price>=0
+            ?cents(i.qty,i.price):0;
+
+        subtotal+=c;
+        r.querySelector('.s6-price-total').textContent=
+            money(c/100);
+    });
+
+    subtotal/=100;
+
+    el('s6Subtotal').textContent=
+        'Сума на продуктите: '+money(subtotal);
+
+    const manual=el('s6Manual').checked;
+    el('s6Total').readOnly=!manual;
+
+    if(!manual){
+        el('s6Total').value=subtotal.toFixed(2);
+    }
+
+    const total=Number(el('s6Total').value);
+    const diff=Math.round((total-subtotal)*100)/100;
+
+    el('s6Adjustment').textContent=
+        !manual?'':items.length===0
+            ?'Покупка без описани продукти'
+            :diff<0
+                ?'Отстъпка / корекция: '+money(diff)
+                :diff>0
+                    ?'Допълнителна сума: '+money(diff)
+                    :'Няма разлика в сумата';
+
+    return {subtotal,total};
+}
+
+function addLine(i={}){
+    if(el('s6Lines').children.length>=100){
+        return msg('Максимум 100 продукта.');
+    }
+
+    const r=make('div',null,'s6-line');
+
+    r.innerHTML=`
+    <input class="s6-name" list="s6Products"
+           maxlength="150"
+           placeholder="Име на продукта" required>
+
+    <div class="s6-fields">
+        <div>
+            <small>Количество</small>
+            <input class="s6-qty" type="number"
+                   min="0.001" max="10000"
+                   step="0.001" required>
+        </div>
+        <div>
+            <small>Единица</small>
+            <select class="s6-unit">
+                <option>бр.</option>
+                <option>кг</option>
+                <option>г</option>
+                <option>л</option>
+                <option>мл</option>
+                <option>оп.</option>
+                <option>м</option>
+            </select>
+        </div>
+        <div>
+            <small>Цена / ед.</small>
+            <input class="s6-price" type="number"
+                   min="0" max="10000"
+                   step="0.01" required>
+        </div>
+    </div>
+
+    <div class="row">
+        <strong class="s6-price-total">0,00 €</strong>
+        <button type="button" class="danger s6-remove">
+            Премахни
+        </button>
+    </div>
+    `;
+
+    r.querySelector('.s6-name').value=i.name||'';
+    r.querySelector('.s6-qty').value=i.qty??1;
+    r.querySelector('.s6-price').value=i.price??'';
+    r.querySelector('.s6-unit').value=i.unit||'бр.';
+
+    r.querySelector('.s6-remove').onclick=()=>{
+        r.remove();
+        calculate();
+    };
+
+    el('s6Lines').append(r);
+    calculate();
+}
+
+function fillSelectors(){
+    p5Categories('expense','s6Category');
+
+    const w=el('s6Wallet');
+
+    w.replaceChildren(
+        new Option('Без портфейл','')
+    );
+
+    wallets.filter(x=>!x.archived&&x.currency==='EUR')
+    .forEach(x=>w.add(new Option(
+        x.name+' — '+money(x.current_balance),
+        x.wallet_id
+    )));
+}
+
+function closeShopForm(){
+    editing=null;
+    token=null;
+    formScope='';
+    el('s6Form').hidden=true;
+    el('s6Form').reset();
+    el('s6Lines').replaceChildren();
+    el('s6Error').textContent='';
+    el('s6Wallet').disabled=false;
+}
+
+function openShopForm(t=null){
+    if(!ready()||busy||saving){
+        return msg('Първо избери бюджет и зареди данните.');
+    }
+
+    if(t&&t.created_by!==user.id){
+        return msg('Само авторът може да редактира покупката.');
+    }
+
+    showPage('shop');
+    closeShopForm();
+
+    editing=t;
+    token=t?null:crypto.randomUUID();
+    formScope=scope();
+
+    el('s6Form').hidden=false;
+    el('s6Title').textContent=t
+        ?'Редактиране на покупка'
+        :'Нова покупка';
+
+    el('s6Date').value=t?.transaction_date||today();
+    el('s6Store').value=t?.shop_store||'';
+
+    fillSelectors();
+
+    const category=el('s6Category');
+    const chosen=t?.category||'Храна';
+
+    if(t&&chosen&&![...category.options].some(o=>o.value===chosen)){
+        category.add(new Option(chosen,chosen));
+    }
+
+    if([...category.options].some(o=>o.value===chosen)){
+        category.value=chosen;
+    }
+
+    if(t){
+        const w=el('s6Wallet');
+
+        if(t.wallet_id&&![...w.options].some(o=>o.value===t.wallet_id)){
+            w.add(new Option('Съществуващ портфейл',t.wallet_id));
+        }
+
+        w.value=t.wallet_id||'';
+        w.disabled=true;
+
+        t.shop_items.forEach(addLine);
+
+        el('s6Manual').checked=
+            Number(t.shop_adjustment||0)!==0;
+
+        el('s6Total').value=Number(t.amount).toFixed(2);
+    }
+
+    calculate();
+
+    el('s6Form').scrollIntoView({
+        block:'start'
+    });
+}
+
+async function savePurchase(e){
+    e.preventDefault();
+
+    if(busy||saving||!ready()||formScope!==scope()){
+        return msg('Провери избрания бюджет.');
+    }
+
+    const {total}=calculate();
+    const items=getItems();
+
+    if(!Number.isFinite(total)||total<=0){
+        return msg('Въведи валидна обща сума.');
+    }
+
+    if(items.some(i=>!i.name||
+        !Number.isFinite(i.qty)||
+        !Number.isFinite(i.price)||
+        i.qty<=0||i.price<0)){
+        return msg('Провери продуктите.');
+    }
+
+    const walletId=editing
+        ?editing.wallet_id
+        :el('s6Wallet').value||null;
+
+    const wallet=wallets.find(w=>w.wallet_id===walletId);
+
+    if(wallet&&
+       Number(wallet.current_balance)+
+       Number(editing?.amount||0)-total<0&&
+       !confirm('Портфейлът може да стане отрицателен. Продължаваш ли?')){
+        return;
+    }
+
+    const key=scope();
+    saving=true;
+    busy=true;
+
+    el('s6Save').disabled=true;
+    el('s6Error').textContent='';
+
+    try{
+        const {error}=await db.rpc('pb_save_purchase_v6',{
+            p_id:editing?.id||null,
+            p_request:token,
+            p_budget:el('budget').value,
+            p_wallet:walletId,
+            p_store:el('s6Store').value.trim(),
+            p_date:el('s6Date').value,
+            p_category:el('s6Category').value,
+            p_items:items,
+            p_total:el('s6Manual').checked?total:null
+        });
+
+        if(error)throw error;
+
+        if(key===scope()){
+            closeShopForm();
+            msg('Покупката е записана.');
+            await loadWallets();
+            await loadTransactions();
+        }
+
+    }catch(error){
+        if(key===scope()){
+            el('s6Error').textContent=error.message||String(error);
+        }
+
+    }finally{
+        busy=false;
+        saving=false;
+        el('s6Save').disabled=false;
+    }
+}
+
+function renderShop(){
+    if(formScope&&formScope!==scope())closeShopForm();
+    if(page.hidden||!user)return;
+
+    const history=el('s6History');
+    const stats=el('s6ProductStats');
+    const shops=el('s6ShopStats');
+
+    history.replaceChildren();
+    stats.replaceChildren();
+    shops.replaceChildren();
+
+    el('s6New').disabled=!ready();
+
+    if(!ready()){
+        el('s6Spent').textContent='—';
+        el('s6Count').textContent='—';
+        history.textContent='Данните още не са заредени.';
+        return;
+    }
+
+    const all=purchaseRows();
+    const month=el('s6Month').value;
+    const search=norm(el('s6Search').value);
+
+    const purchases=all.filter(t=>
+        (!month||t.transaction_date.startsWith(month+'-'))&&
+        (!search||norm(
+            t.shop_store+' '+t.shop_items.map(i=>i.name).join(' ')
+        ).includes(search))
+    ).sort((a,b)=>
+        b.transaction_date.localeCompare(a.transaction_date)||
+        String(b.created_at).localeCompare(String(a.created_at))
+    );
+
+    const names=new Set();
+    const storeNames=new Set();
+
+    all.forEach(t=>{
+        storeNames.add(t.shop_store);
+        t.shop_items.forEach(i=>names.add(i.name));
+    });
+
+    el('s6Stores').replaceChildren(
+        ...[...storeNames].sort().map(n=>new Option(n,n))
+    );
+
+    el('s6Products').replaceChildren(
+        ...[...names].sort().map(n=>new Option(n,n))
+    );
+
+    el('s6Spent').textContent=money(
+        purchases.reduce((sum,t)=>sum+Number(t.amount),0)
+    );
+
+    el('s6Count').textContent=purchases.length;
+
+    const products=new Map();
+    const storeStats=new Map();
+
+    for(const t of purchases){
+        const row=make('div',null,'s6-stat');
+
+        row.append(
+            make('strong',t.shop_store+' — '+money(t.amount)),
+            make('p',t.transaction_date,'muted')
+        );
+
+        const details=document.createElement('details');
+
+        details.append(make('summary',
+            t.shop_items.length+' продуктови позиции'
+        ));
+
+        let subtotal=0;
+
+        for(const i of t.shop_items){
+            const cost=cents(i.qty,i.price);
+            subtotal+=cost;
+
+            details.append(make('p',
+                i.name+' • '+i.qty+' '+i.unit+
+                ' × '+money(i.price)+' = '+money(cost/100)
+            ));
+
+            const k=norm(i.name)+'|'+i.unit;
+
+            if(!products.has(k)){
+                products.set(k,{
+                    name:i.name,
+                    unit:i.unit,
+                    qty:0,
+                    cost:0,
+                    min:Number(i.price),
+                    max:Number(i.price),
+                    last:Number(i.price)
+                });
+            }
+
+            const p=products.get(k);
+
+            p.qty+=Number(i.qty);
+            p.cost+=cost;
+            p.min=Math.min(p.min,Number(i.price));
+            p.max=Math.max(p.max,Number(i.price));
+        }
+
+        row.append(details);
+
+        if(!t.shop_items.length){
+            row.append(make('p',
+                'Въведена обща сума без продукти','muted'
+            ));
+        }else{
+            const adjustment=Number(t.shop_adjustment||0);
+
+            row.append(make('p',
+                'Продукти: '+money(subtotal/100),
+                'muted'
+            ));
+
+            if(adjustment!==0){
+                row.append(make('p',
+                    'Корекция: '+money(adjustment),
+                    'muted'
+                ));
+            }
+        }
+
+        if(t.created_by===user.id){
+            row.append(
+                makeButton('Редактирай',()=>openShopForm(t)),
+                makeButton('Изтрий',()=>remove(t.id),'danger')
+            );
+        }
+
+        history.append(row);
+
+        const k=norm(t.shop_store);
+
+        if(!storeStats.has(k)){
+            storeStats.set(k,{
+                name:t.shop_store,
+                count:0,
+                amount:0
+            });
+        }
+
+        const s=storeStats.get(k);
+        s.count++;
+        s.amount+=Number(t.amount);
+    }
+
+    for(const s of [...storeStats.values()]
+        .sort((a,b)=>b.amount-a.amount)){
+
+        const row=make('div',null,'s6-stat');
+
+        row.append(
+            make('strong',s.name+' — '+money(s.amount)),
+            make('p',s.count+' покупки','muted')
+        );
+
+        shops.append(row);
+    }
+
+    for(const p of [...products.values()]
+        .sort((a,b)=>b.cost-a.cost)){
+
+        const row=make('div',null,'s6-stat');
+
+        row.append(
+            make('strong',p.name),
+            make('p','Количество: '+Number(p.qty.toFixed(3))+' '+p.unit),
+            make('p','Стойност преди общи корекции: '+money(p.cost/100)),
+            make('p','Минимална цена: '+money(p.min),'muted'),
+            make('p','Максимална цена: '+money(p.max),'muted'),
+            make('p','Последна цена: '+money(p.last)+' / '+p.unit,'muted')
+        );
+
+        stats.append(row);
+    }
+
+    if(!purchases.length){
+        history.textContent='Няма покупки за избрания период.';
+        shops.textContent='Няма данни.';
+    }
+
+    if(!products.size){
+        stats.textContent='Няма въведени продукти.';
+    }
+}
+
+el('s6New').onclick=()=>openShopForm();
+el('s6Add').onclick=()=>addLine();
+el('s6Cancel').onclick=()=>{if(!saving)closeShopForm();};
+el('s6Form').onsubmit=savePurchase;
+el('s6Form').addEventListener('input',calculate);
+el('s6Manual').onchange=calculate;
+el('s6Month').onchange=renderShop;
+el('s6Search').oninput=renderShop;
+el('s6Month').value=today().slice(0,7);
+
+el('s6All').onclick=()=>{
+    el('s6Month').value='';
+    renderShop();
+};
+
+const previousPage=showPage;
+
+showPage=function(name){
+    previousPage(name);
+
+    if(name==='shop'){
+        document.querySelectorAll('.nav button').forEach(b=>{
+            b.classList.toggle('active',b.dataset.page==='more');
+        });
+        renderShop();
+    }
+};
+
+const previousRender=renderTransactions;
+
+renderTransactions=function(){
+    previousRender();
+    renderShop();
+};
+
+const previousLoad=loadTransactions;
+
+loadTransactions=async function(){
+    await previousLoad();
+    renderShop();
+};
+
+const previousSession=showSession;
+
+showSession=async function(session){
+    closeShopForm();
+    el('s6Search').value='';
+    el('s6Month').value=today().slice(0,7);
+    await previousSession(session);
+    renderShop();
+};
+
+const previousEdit=edit;
+
+edit=function(t){
+    if(Array.isArray(t.shop_items)){
+        openShopForm(t);
+    }else{
+        previousEdit(t);
+    }
+};
+
+document.title='Personal Budget V0.6';
+
+const version=el('app').querySelector('header small');
+
+if(version){
+    version.textContent='V0.6 Cloud Alpha';
+}
+
+})();
+</script>
+
 </body>
 </html>
