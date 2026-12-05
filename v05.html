@@ -4086,5 +4086,671 @@ if(user){
 })();
 </script>
 
+<style>
+.pb8-preview {
+    max-height:350px;
+    overflow:auto;
+}
+.pb8-row {
+    padding:12px 0;
+    border-bottom:1px solid var(--border);
+}
+#pb8Text {
+    width:100%;
+    min-height:110px;
+    background:var(--bg);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:12px;
+    font:inherit;
+    box-sizing:border-box;
+}
+</style>
+
+<script>
+(function(){
+
+const page=document.createElement('section');
+
+page.id='page-import';
+page.className='page';
+page.hidden=true;
+
+page.innerHTML=`
+<button class="secondary" onclick="showPage('more')">
+    ‹ Назад
+</button>
+
+<h2>Импорт на операции</h2>
+
+<div class="card">
+
+    <h3>Източник на данните</h3>
+
+    <small>Избери CSV файл</small>
+    <input id="pb8File" type="file" accept=".csv,text/csv">
+
+    <small>Или постави CSV съдържанието директно</small>
+    <textarea id="pb8Text"
+        placeholder="Дата;Вид;Наименование;Сума;Категория"></textarea>
+
+    <h3>Валута на източника</h3>
+
+    <select id="pb8Currency">
+        <option value="EUR">EUR — Евро</option>
+        <option value="BGN">BGN — Български лев</option>
+        <option value="USD">USD — Щатски долар</option>
+        <option value="GBP">GBP — Британска лира</option>
+        <option value="CHF">CHF — Швейцарски франк</option>
+        <option value="RON">RON — Румънска лея</option>
+        <option value="TRY">TRY — Турска лира</option>
+        <option value="JPY">JPY — Японска йена</option>
+        <option value="CAD">CAD — Канадски долар</option>
+        <option value="AUD">AUD — Австралийски долар</option>
+    </select>
+
+    <div id="pb8RateField" hidden>
+        <small id="pb8RateLabel">Курс към евро</small>
+        <input id="pb8Rate" type="number"
+               min="0.00000001" step="any"
+               placeholder="Стойност на 1 единица в EUR">
+    </div>
+
+    <p class="muted">
+        Всички операции ще се запишат в евро
+        в текущо избрания бюджет.
+    </p>
+
+    <button id="pb8Preview" class="full">
+        Предварителен преглед
+    </button>
+
+    <p id="pb8Error" class="red"></p>
+
+</div>
+
+<div id="pb8Review" class="card" hidden>
+
+    <h3>Преглед преди импортиране</h3>
+
+    <p id="pb8Target"></p>
+
+    <div class="grid">
+        <div>
+            <small>Приходи</small>
+            <h2 class="green" id="pb8Income">0 €</h2>
+        </div>
+        <div>
+            <small>Разходи</small>
+            <h2 class="red" id="pb8Expense">0 €</h2>
+        </div>
+    </div>
+
+    <p id="pb8Count"></p>
+
+    <div id="pb8Rows" class="pb8-preview"></div>
+
+    <p class="muted">
+        Операции със същото име, дата, сума,
+        вид и категория се пропускат.
+        Трансферите не се импортират.
+    </p>
+
+    <button id="pb8Save" class="full">
+        Потвърди импорта
+    </button>
+
+    <button id="pb8Cancel" class="full secondary">
+        Отказ
+    </button>
+
+</div>
+
+<div class="card">
+
+    <h3>Валутен калкулатор</h3>
+
+    <small>Сума в чуждата валута</small>
+    <input id="pb8CalcAmount"
+           type="number" step="any" min="0"
+           placeholder="Сума">
+
+    <small>Евро за една единица от валутата</small>
+    <input id="pb8CalcRate"
+           type="number" step="any" min="0"
+           placeholder="Валутен курс">
+
+    <h2 id="pb8CalcResult">0,00 €</h2>
+
+    <p class="muted">
+        Калкулаторът не създава операции.
+        Курсът се въвежда ръчно.
+    </p>
+
+</div>
+`;
+
+el('app').append(page);
+
+el('page-more').append(
+    makeButton(
+        '📥 Импорт и валути',
+        ()=>showPage('import'),
+        'full secondary'
+    )
+);
+
+let prepared=[];
+let preparedKey='';
+let importing=false;
+
+const key=()=>user
+    ?user.id+'|'+el('budget').value
+    :'';
+
+const normalized=s=>String(s||'')
+    .trim()
+    .toLowerCase();
+
+function clearPreview(){
+    prepared=[];
+    preparedKey='';
+    el('pb8Review').hidden=true;
+    el('pb8Rows').replaceChildren();
+}
+
+function resetImport(){
+    clearPreview();
+    el('pb8Text').value='';
+    el('pb8File').value='';
+    el('pb8Error').textContent='';
+}
+
+function csvParse(text){
+
+    text=text.replace(/^\uFEFF/,'');
+
+    const first=text.split(/\r?\n/)[0];
+
+    const delimiter=first.includes(';')
+        ?';'
+        :first.includes('\t')
+            ?'\t'
+            :',';
+
+    const rows=[];
+    let row=[];
+    let cell='';
+    let quoted=false;
+
+    for(let i=0;i<text.length;i++){
+
+        const c=text[i];
+
+        if(c==='"'){
+
+            if(quoted&&text[i+1]==='"'){
+                cell+='"';
+                i++;
+            }else{
+                quoted=!quoted;
+            }
+
+        }else if(c===delimiter&&!quoted){
+
+            row.push(cell);
+            cell='';
+
+        }else if((c==='\n'||c==='\r')&&!quoted){
+
+            if(c==='\r'&&text[i+1]==='\n')i++;
+
+            row.push(cell);
+
+            if(row.some(v=>v.trim()))rows.push(row);
+
+            row=[];
+            cell='';
+
+        }else{
+            cell+=c;
+        }
+    }
+
+    if(quoted){
+        throw new Error('Незатворени кавички в CSV файла.');
+    }
+
+    row.push(cell);
+
+    if(row.some(v=>v.trim()))rows.push(row);
+
+    return rows;
+}
+
+function parseAmount(value){
+
+    const text=String(value||'')
+        .trim()
+        .replace(',','.');
+
+    if(!/^-?\d+(\.\d+)?$/.test(text)){
+        throw new Error('Невалидна сума: '+value);
+    }
+
+    return Math.abs(Number(text));
+}
+
+function parseDate(value){
+
+    const text=String(value||'').trim();
+
+    let result=text;
+
+    const match=text.match(
+        /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/
+    );
+
+    if(match){
+        result=match[3]+'-'+
+            match[2].padStart(2,'0')+'-'+
+            match[1].padStart(2,'0');
+    }
+
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(result)){
+        throw new Error('Невалидна дата: '+value);
+    }
+
+    const d=new Date(result+'T00:00:00Z');
+
+    if(isNaN(d.getTime())||
+       d.toISOString().slice(0,10)!==result){
+
+        throw new Error('Невалидна дата: '+value);
+    }
+
+    return result;
+}
+
+function currencyChanged(){
+
+    const currency=el('pb8Currency').value;
+
+    el('pb8RateField').hidden=currency==='EUR';
+
+    el('pb8RateLabel').textContent=
+        'Стойност на 1 '+currency+' в EUR';
+
+    el('pb8Rate').value=currency==='EUR'
+        ?'1'
+        :currency==='BGN'
+            ?String(1/1.95583)
+            :'';
+
+    clearPreview();
+}
+
+async function preview(){
+
+    if(!user||!el('budget').value||busy||importing){
+        return msg('Първо избери бюджет.');
+    }
+
+    clearPreview();
+    el('pb8Error').textContent='';
+
+    const scope=key();
+
+    try{
+
+        let text=el('pb8Text').value.trim();
+
+        const file=el('pb8File').files[0];
+
+        if(!text&&file){
+
+            if(file.size>1000000){
+                throw new Error('Максимален размер: 1 MB.');
+            }
+
+            text=await file.text();
+        }
+
+        if(key()!==scope)return;
+
+        if(!text){
+            throw new Error('Избери файл или постави CSV данни.');
+        }
+
+        const rows=csvParse(text);
+
+        if(rows.length<2){
+            throw new Error('Няма операции за импорт.');
+        }
+
+        if(rows.length>201){
+            throw new Error('Максимум 200 операции наведнъж.');
+        }
+
+        const headers=rows.shift().map(normalized);
+
+        const find=(...names)=>
+            headers.findIndex(h=>names.includes(h));
+
+        const ix={
+            date:find('дата','дата на операцията','date','transaction_date'),
+            type:find('вид','тип','type'),
+            name:find('наименование','име','name','description'),
+            amount:find('сума','amount'),
+            category:find('категория','category'),
+            subcategory:find('подкатегория','subcategory'),
+            currency:find('валута','currency'),
+            notes:find('бележки','notes')
+        };
+
+        if(['date','type','name','amount']
+            .some(k=>ix[k]<0)){
+
+            throw new Error(
+                'Необходими колони: дата, вид, наименование и сума.'
+            );
+        }
+
+        const currency=el('pb8Currency').value;
+
+        const rate=currency==='EUR'
+            ?1
+            :Number(el('pb8Rate').value);
+
+        if(!Number.isFinite(rate)||rate<=0){
+            throw new Error('Въведи валиден курс.');
+        }
+
+        const list=[];
+        let transfers=0;
+
+        for(let i=0;i<rows.length;i++){
+
+            try{
+
+                const r=rows[i];
+
+                const get=k=>
+                    ix[k]>=0
+                        ?String(r[ix[k]]||'').trim()
+                        :'';
+
+                const rawType=normalized(get('type'));
+
+                if(['transfer','трансфер'].includes(rawType)){
+                    transfers++;
+                    continue;
+                }
+
+                const type=
+                    ['income','приход'].includes(rawType)
+                        ?'income'
+                        :['expense','разход'].includes(rawType)
+                            ?'expense'
+                            :null;
+
+                if(!type){
+                    throw new Error('Непознат вид операция.');
+                }
+
+                const sourceCurrency=
+                    get('currency').toUpperCase()||currency;
+
+                if(sourceCurrency!==currency&&
+                   sourceCurrency!=='EUR'){
+
+                    throw new Error(
+                        'Валутата не съвпада с избраната.'
+                    );
+                }
+
+                const original=parseAmount(get('amount'));
+
+                const usedRate=sourceCurrency==='EUR'
+                    ?1
+                    :rate;
+
+                const amount=Math.round(
+                    original*usedRate*100
+                )/100;
+
+                const name=get('name');
+
+                if(!name||name.length>150||
+                   !Number.isFinite(amount)||
+                   amount<=0||amount>1000000000){
+
+                    throw new Error('Невалидно име или сума.');
+                }
+
+                let notes=get('notes');
+
+                if(sourceCurrency!=='EUR'){
+
+                    notes+=(notes?' | ':'')+
+                        'Оригинална сума: '+
+                        original+' '+sourceCurrency+
+                        '; курс към EUR: '+usedRate;
+                }
+
+                list.push({
+                    name,
+                    type,
+                    amount,
+                    date:parseDate(get('date')),
+                    category:get('category')||'Други',
+                    subcategory:get('subcategory')||null,
+                    notes:notes||null
+                });
+
+            }catch(error){
+
+                throw new Error(
+                    'Ред '+(i+2)+': '+error.message
+                );
+            }
+        }
+
+        if(!list.length){
+            throw new Error('Няма подходящи операции.');
+        }
+
+        prepared=list;
+        preparedKey=scope;
+
+        const budget=budgets.find(
+            b=>b.id===el('budget').value
+        );
+
+        el('pb8Target').textContent=
+            'Бюджет: '+(budget?.name||'');
+
+        el('pb8Income').textContent=money(
+            list.filter(r=>r.type==='income')
+                .reduce((a,r)=>a+r.amount,0)
+        );
+
+        el('pb8Expense').textContent=money(
+            list.filter(r=>r.type==='expense')
+                .reduce((a,r)=>a+r.amount,0)
+        );
+
+        el('pb8Count').textContent=
+            list.length+' операции за проверка. '+
+            transfers+' пропуснати трансфера.';
+
+        const target=el('pb8Rows');
+
+        for(const r of list){
+
+            const div=document.createElement('div');
+
+            div.className='pb8-row';
+
+            const name=document.createElement('strong');
+            name.textContent=r.name;
+
+            const detail=document.createElement('p');
+
+            detail.textContent=
+                r.date+' • '+r.category;
+
+            detail.className='muted';
+
+            const value=document.createElement('strong');
+
+            value.className=r.type==='income'
+                ?'green'
+                :'red';
+
+            value.textContent=
+                (r.type==='income'?'+':'−')+
+                money(r.amount);
+
+            div.append(name,detail,value);
+            target.append(div);
+        }
+
+        el('pb8Review').hidden=false;
+
+    }catch(error){
+
+        el('pb8Error').textContent=
+            error.message||String(error);
+    }
+}
+
+async function save(){
+
+    if(!user||busy||importing||
+       preparedKey!==key()||!prepared.length){
+
+        return msg('Направи нов предварителен преглед.');
+    }
+
+    if(!confirm(
+        'Да импортирам ли операциите в избрания бюджет?'
+    ))return;
+
+    const scope=key();
+
+    importing=true;
+    busy=true;
+
+    el('pb8Save').disabled=true;
+
+    try{
+
+        const {data,error}=await db.rpc('pb8_import',{
+            p_budget:el('budget').value,
+            p_rows:prepared
+        });
+
+        if(error)throw error;
+
+        if(scope!==key())return;
+
+        resetImport();
+
+        el('pb8Error').textContent=
+            'Добавени: '+data.added+
+            '. Пропуснати дублирани: '+data.skipped+'.';
+
+        await loadWallets();
+        await loadTransactions();
+
+    }catch(error){
+
+        if(scope===key()){
+            el('pb8Error').textContent=
+                error.message||String(error);
+        }
+
+    }finally{
+
+        importing=false;
+        busy=false;
+        el('pb8Save').disabled=false;
+    }
+}
+
+function calculate(){
+
+    const amount=Number(el('pb8CalcAmount').value);
+    const rate=Number(el('pb8CalcRate').value);
+
+    el('pb8CalcResult').textContent=
+        Number.isFinite(amount)&&
+        Number.isFinite(rate)&&
+        amount>=0&&rate>0
+            ?money(amount*rate)
+            :'0,00 €';
+}
+
+el('pb8Preview').onclick=preview;
+el('pb8Save').onclick=save;
+el('pb8Cancel').onclick=clearPreview;
+
+el('pb8Currency').onchange=currencyChanged;
+
+el('pb8Rate').oninput=clearPreview;
+el('pb8Text').oninput=clearPreview;
+
+el('pb8File').onchange=()=>{
+    el('pb8Text').value='';
+    clearPreview();
+};
+
+el('pb8CalcAmount').oninput=calculate;
+el('pb8CalcRate').oninput=calculate;
+
+el('budget').addEventListener('change',clearPreview);
+
+const oldPage=showPage;
+
+showPage=function(name){
+
+    oldPage(name);
+
+    if(name==='import'){
+
+        document.querySelectorAll('.nav button')
+            .forEach(b=>b.classList.toggle(
+                'active',
+                b.dataset.page==='more'
+            ));
+
+        if(preparedKey!==key())clearPreview();
+    }
+};
+
+const oldSession=showSession;
+
+showSession=async function(session){
+
+    resetImport();
+
+    await oldSession(session);
+};
+
+currencyChanged();
+
+document.title='Personal Budget V0.8';
+
+const version=el('app').querySelector('header small');
+
+if(version){
+    version.textContent='V0.8 Cloud Alpha';
+}
+
+})();
+</script>
+
 </body>
 </html>
