@@ -4752,5 +4752,460 @@ if(version){
 })();
 </script>
 
+<style>
+@media(min-width:900px){
+    main{
+        max-width:850px;
+        padding-left:24px;
+        padding-right:24px;
+    }
+    .card{
+        padding:22px;
+    }
+    .nav button{
+        max-width:165px;
+        font-size:12px;
+    }
+}
+
+button:active{
+    transform:scale(.98);
+}
+
+.nav button{
+    min-height:48px;
+}
+
+body.pb9-private #balance,
+body.pb9-private #income,
+body.pb9-private #expense,
+body.pb9-private #homeWalletTotal,
+body.pb9-private #walletTotal,
+body.pb9-private #monthIncome,
+body.pb9-private #monthExpense,
+body.pb9-private #monthBalance,
+body.pb9-private .wallet-value,
+body.pb9-private #planIncome,
+body.pb9-private #planExpense,
+body.pb9-private #planRealIncome,
+body.pb9-private #planRealExpense,
+body.pb9-private #planLeft,
+body.pb9-private #s6Spent{
+    filter:blur(9px);
+    user-select:none;
+}
+
+#pb9Dialog{
+    background:var(--card);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:20px;
+    width:min(92vw,480px);
+    padding:20px;
+}
+
+#pb9Dialog::backdrop{
+    background:#000c;
+}
+
+#pb9Error{
+    color:var(--red);
+    overflow-wrap:anywhere;
+}
+</style>
+
+<script>
+(function(){
+
+if(el('pb9Settings'))return;
+
+const settings=document.createElement('div');
+
+settings.id='pb9Settings';
+settings.className='card';
+
+settings.innerHTML=`
+<h3>Профил и сигурност</h3>
+
+<small>Твоят имейл</small>
+<p id="pb9Email"></p>
+
+<button id="pb9Change" class="full secondary">
+    Смени паролата
+</button>
+
+<h3>Поверителност</h3>
+
+<button id="pb9Privacy" class="full secondary">
+    Скрий основните баланси
+</button>
+
+<p class="muted">
+    Скрива основните финансови суми на екрана.
+    Не заключва приложението.
+</p>
+
+<h3>Информация за приложението</h3>
+
+<p>Personal Budget V0.9</p>
+
+<small>Cloud Alpha</small>
+
+<p class="muted">
+    Данните се синхронизират чрез Supabase.
+</p>
+`;
+
+el('page-settings').append(settings);
+
+const authButtons=document.createElement('div');
+
+authButtons.innerHTML=`
+<button type="button" class="full secondary" id="pb9ShowPassword">
+    Покажи паролата
+</button>
+
+<button type="button" class="full secondary" id="pb9Forgot">
+    Забравена парола
+</button>
+
+<p id="pb9AuthStatus" class="muted"></p>
+`;
+
+el('auth').querySelector('.card').append(authButtons);
+
+el('email').autocomplete='email';
+el('password').autocomplete='current-password';
+
+const dialog=document.createElement('dialog');
+
+dialog.id='pb9Dialog';
+
+dialog.innerHTML=`
+<form id="pb9Form">
+
+    <h2 id="pb9DialogTitle">Смяна на парола</h2>
+
+    <p class="muted">
+        Използвай поне 10 символа.
+    </p>
+
+    <small>Нова парола</small>
+
+    <input id="pb9Password"
+           type="password"
+           autocomplete="new-password"
+           minlength="10"
+           required>
+
+    <small>Повтори новата парола</small>
+
+    <input id="pb9Repeat"
+           type="password"
+           autocomplete="new-password"
+           minlength="10"
+           required>
+
+    <p id="pb9Error"></p>
+
+    <button id="pb9Save" type="submit" class="full">
+        Запази новата парола
+    </button>
+
+    <button id="pb9Cancel" type="button" class="full secondary">
+        Отказ
+    </button>
+
+</form>
+`;
+
+document.body.append(dialog);
+
+let changing=false;
+let recovering=false;
+let sending=false;
+
+function privacyKey(){
+    return 'pb9_privacy_'+(user?.id||'guest');
+}
+
+function applyPrivacy(){
+
+    const hidden=!!user&&
+        localStorage.getItem(privacyKey())==='1';
+
+    document.body.classList.toggle(
+        'pb9-private',
+        hidden
+    );
+
+    el('pb9Privacy').textContent=hidden
+        ?'Покажи основните баланси'
+        :'Скрий основните баланси';
+}
+
+el('pb9Privacy').onclick=()=>{
+
+    if(!user)return;
+
+    const hidden=
+        document.body.classList.contains('pb9-private');
+
+    localStorage.setItem(
+        privacyKey(),
+        hidden?'0':'1'
+    );
+
+    applyPrivacy();
+};
+
+el('pb9ShowPassword').onclick=()=>{
+
+    const field=el('password');
+
+    const visible=field.type==='password';
+
+    field.type=visible?'text':'password';
+
+    el('pb9ShowPassword').textContent=visible
+        ?'Скрий паролата'
+        :'Покажи паролата';
+};
+
+el('pb9Forgot').onclick=async()=>{
+
+    if(sending)return;
+
+    const email=el('email').value.trim();
+
+    if(!email||!el('email').checkValidity()){
+
+        el('pb9AuthStatus').textContent=
+            'Първо въведи своя имейл.';
+
+        return;
+    }
+
+    sending=true;
+
+    el('pb9Forgot').disabled=true;
+
+    el('pb9AuthStatus').textContent=
+        'Изпращане на заявка…';
+
+    try{
+
+        const {error}=await db.auth.resetPasswordForEmail(
+            email,{
+                redirectTo:
+                    'https://peradev02.github.io/Personal-budget-/v05.html'
+            }
+        );
+
+        if(error)throw error;
+
+        el('pb9AuthStatus').textContent=
+            'Ако има регистриран профил с този имейл, '+
+            'ще получиш линк за възстановяване.';
+
+    }catch(error){
+
+        el('pb9AuthStatus').textContent=
+            'Заявката не беше изпълнена. Опитай отново по-късно.';
+
+    }finally{
+
+        sending=false;
+
+        el('pb9Forgot').disabled=false;
+    }
+};
+
+function openPasswordForm(recovery=false){
+
+    recovering=recovery;
+
+    el('pb9Form').reset();
+
+    el('pb9Error').textContent='';
+
+    el('pb9DialogTitle').textContent=recovery
+        ?'Възстановяване на парола'
+        :'Смяна на парола';
+
+    if(!dialog.open){
+        dialog.showModal();
+    }
+}
+
+el('pb9Change').onclick=()=>{
+
+    if(!user)return;
+
+    openPasswordForm(false);
+};
+
+el('pb9Cancel').onclick=async()=>{
+
+    if(changing)return;
+
+    if(recovering){
+
+        const {error}=await db.auth.signOut({
+            scope:'local'
+        });
+
+        if(error){
+            el('pb9Error').textContent=error.message;
+            return;
+        }
+    }
+
+    recovering=false;
+
+    el('pb9Form').reset();
+
+    dialog.close();
+};
+
+dialog.addEventListener('cancel',e=>{
+
+    if(changing||recovering){
+        e.preventDefault();
+    }
+});
+
+dialog.addEventListener('close',()=>{
+
+    el('pb9Form').reset();
+    el('pb9Error').textContent='';
+});
+
+el('pb9Form').onsubmit=async e=>{
+
+    e.preventDefault();
+
+    if(changing)return;
+
+    const password=el('pb9Password').value;
+
+    const repeat=el('pb9Repeat').value;
+
+    if(password.length<10){
+
+        el('pb9Error').textContent=
+            'Паролата трябва да съдържа поне 10 символа.';
+
+        return;
+    }
+
+    if(password!==repeat){
+
+        el('pb9Error').textContent=
+            'Двете пароли не съвпадат.';
+
+        return;
+    }
+
+    changing=true;
+
+    el('pb9Save').disabled=true;
+
+    el('pb9Error').textContent='';
+
+    try{
+
+        const {data:sessionData,error:sessionError}=
+            await db.auth.getSession();
+
+        if(sessionError||!sessionData.session){
+            throw new Error(
+                'Няма активна сесия. Влез отново.'
+            );
+        }
+
+        const {error}=await db.auth.updateUser({
+            password:password
+        });
+
+        if(error)throw error;
+
+        recovering=false;
+
+        el('pb9Form').reset();
+
+        dialog.close();
+
+        msg('Паролата е променена успешно.');
+
+    }catch(error){
+
+        el('pb9Error').textContent=
+            error.message||String(error);
+
+    }finally{
+
+        changing=false;
+
+        el('pb9Save').disabled=false;
+    }
+};
+
+db.auth.onAuthStateChange((event,session)=>{
+
+    if(event==='PASSWORD_RECOVERY'&&session){
+
+        setTimeout(()=>{
+            openPasswordForm(true);
+        },0);
+    }
+
+    if(event==='SIGNED_OUT'){
+
+        setTimeout(()=>{
+
+            recovering=false;
+
+            if(dialog.open)dialog.close();
+
+        },0);
+    }
+});
+
+const oldSession=showSession;
+
+showSession=async function(session){
+
+    el('password').type='password';
+
+    el('pb9ShowPassword').textContent=
+        'Покажи паролата';
+
+    el('pb9Email').textContent='';
+
+    document.body.classList.remove('pb9-private');
+
+    await oldSession(session);
+
+    el('pb9Email').textContent=user?.email||'';
+
+    applyPrivacy();
+};
+
+el('pb9Email').textContent=user?.email||'';
+
+applyPrivacy();
+
+document.title='Personal Budget V0.9';
+
+const version=el('app').querySelector('header small');
+
+if(version){
+    version.textContent='V0.9 Cloud Alpha';
+}
+
+})();
+</script>
+
 </body>
 </html>
