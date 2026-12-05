@@ -3513,5 +3513,578 @@ if(version){
 })();
 </script>
 
+<style>
+.pb7-member {
+    padding:14px 0;
+    border-bottom:1px solid var(--border);
+}
+.pb7-role {
+    display:inline-block;
+    font-size:12px;
+    padding:5px 10px;
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:20px;
+}
+.pb7-actions {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:10px;
+}
+.pb7-actions button {
+    flex:1;
+    font-size:13px;
+}
+</style>
+
+<script>
+(function(){
+
+const family=document.createElement('div');
+family.className='card';
+
+family.innerHTML=`
+<h3>Членове на бюджета</h3>
+
+<p class="muted" id="pb7BudgetName"></p>
+
+<button class="full secondary" id="pb7Reload">
+    Обнови членовете
+</button>
+
+<div id="pb7Members"></div>
+
+<h3>Приходи и разходи по членове</h3>
+
+<small>Избери месец</small>
+<input id="pb7Month" type="month">
+
+<button class="full secondary" id="pb7All">
+    Всички периоди
+</button>
+
+<div id="pb7Stats"></div>
+`;
+
+el('page-family').append(family);
+
+const archive=document.createElement('div');
+archive.className='card';
+
+archive.innerHTML=`
+<h3>Архивирани бюджети</h3>
+<p class="muted">
+    Архивирането не изтрива операциите.
+</p>
+
+<button class="full secondary" id="pb7ArchiveButton">
+    Покажи архивираните бюджети
+</button>
+
+<div id="pb7ArchiveList" hidden></div>
+`;
+
+el('page-budgets').append(archive);
+
+let members=[];
+let memberKey='';
+let loadingId=0;
+let archiveId=0;
+let managing=false;
+
+const roles={
+    owner:'Собственик',
+    manager:'Управител',
+    admin:'Администратор',
+    member:'Член'
+};
+
+const currentKey=()=>user
+    ?user.id+'|'+el('budget').value
+    :'';
+
+function element(tag,text,cls){
+    const n=document.createElement(tag);
+
+    if(text!=null)n.textContent=text;
+    if(cls)n.className=cls;
+
+    return n;
+}
+
+function isFamilyVisible(){
+    return !el('page-family').hidden;
+}
+
+function renderMembers(){
+    const list=el('pb7Members');
+
+    list.replaceChildren();
+
+    for(const m of members){
+
+        const row=element('div',null,'pb7-member');
+
+        const title=element('div',null,'row');
+
+        title.append(
+            element('strong',m.name),
+            element(
+                'span',
+                roles[m.role]||m.role,
+                'pb7-role'
+            )
+        );
+
+        row.append(title);
+
+        if(m.email&&m.email!==m.name){
+            row.append(element('p',m.email,'muted'));
+        }
+
+        if(m.id===user?.id){
+            row.append(
+                element('small','Твоят профил','muted')
+            );
+        }
+
+        list.append(row);
+    }
+
+    if(!members.length){
+        list.textContent='Няма намерени членове.';
+    }
+
+    renderStats();
+}
+
+async function loadMembers(){
+    const request=++loadingId;
+    const key=currentKey();
+
+    members=[];
+    memberKey='';
+
+    el('pb7Members').replaceChildren();
+    el('pb7Stats').replaceChildren();
+
+    const budget=budgets.find(
+        b=>b.id===el('budget').value
+    );
+
+    el('pb7BudgetName').textContent=
+        budget?.name||'Избери бюджет.';
+
+    if(!user||!budget){
+        el('pb7Members').textContent=
+            'Няма избран бюджет.';
+        return;
+    }
+
+    el('pb7Members').textContent='Зареждане…';
+
+    try{
+
+        const {data,error}=await db.rpc(
+            'pb7_members',{
+                p_budget:budget.id
+            }
+        );
+
+        if(request!==loadingId||key!==currentKey())return;
+
+        if(error)throw error;
+
+        members=Array.isArray(data)?data:[];
+        memberKey=key;
+
+        renderMembers();
+
+    }catch(error){
+
+        if(request===loadingId&&key===currentKey()){
+            el('pb7Members').textContent=
+                error.message||String(error);
+        }
+    }
+}
+
+function renderStats(){
+    if(!isFamilyVisible())return;
+
+    const list=el('pb7Stats');
+
+    list.replaceChildren();
+
+    if(!user||
+       memberKey!==currentKey()||
+       p5ActualKey!==p5Scope()){
+
+        list.textContent='Зареждане на данните…';
+        return;
+    }
+
+    const month=el('pb7Month').value;
+
+    const rows=records.filter(t=>
+        !t.deleted_at&&
+        (!month||
+         String(t.transaction_date).startsWith(month+'-'))
+    );
+
+    const totals=new Map();
+
+    for(const m of members){
+        totals.set(m.id,{
+            name:m.name,
+            income:0,
+            expense:0,
+            count:0
+        });
+    }
+
+    for(const t of rows){
+
+        if(t.type!=='income'&&t.type!=='expense'){
+            continue;
+        }
+
+        const id=t.performed_by||t.created_by||'unknown';
+
+        if(!totals.has(id)){
+            totals.set(id,{
+                name:'Друг или бивш член',
+                income:0,
+                expense:0,
+                count:0
+            });
+        }
+
+        const r=totals.get(id);
+
+        r.count++;
+
+        if(t.type==='income'){
+            r.income+=Number(t.amount);
+        }else{
+            r.expense+=Number(t.amount);
+        }
+    }
+
+    for(const r of totals.values()){
+
+        const row=element('div',null,'pb7-member');
+
+        row.append(
+            element('strong',r.name),
+            element(
+                'p',
+                'Приходи: '+money(r.income),
+                'green'
+            ),
+            element(
+                'p',
+                'Разходи: '+money(r.expense),
+                'red'
+            ),
+            element(
+                'p',
+                'Нетен резултат: '+money(r.income-r.expense)
+            ),
+            element(
+                'small',
+                r.count+' операции',
+                'muted'
+            )
+        );
+
+        list.append(row);
+    }
+
+    if(!totals.size){
+        list.textContent='Няма данни за периода.';
+    }
+}
+
+async function manageBudget(b,action){
+
+    if(!user||busy||managing)return;
+
+    let name=null;
+
+    if(action==='rename'){
+
+        name=prompt('Ново име на бюджета',b.name);
+
+        if(name===null)return;
+
+        name=name.trim();
+
+        if(!name||name.length>150){
+            return msg('Въведи валидно име.');
+        }
+
+    }else if(action==='archive'){
+
+        if(!confirm(
+            'Архивиране на '+b.name+
+            '? Бюджетът ще бъде скрит и за останалите членове.'
+        ))return;
+
+    }else if(action==='restore'){
+
+        if(!confirm('Възстановяване на '+b.name+'?')){
+            return;
+        }
+    }
+
+    const uid=user.id;
+
+    managing=true;
+    busy=true;
+
+    try{
+
+        const {error}=await db.rpc(
+            'pb7_manage_budget',{
+                p_id:b.id,
+                p_action:action,
+                p_name:name
+            }
+        );
+
+        if(error)throw error;
+
+        if(user?.id!==uid)return;
+
+        msg(
+            action==='rename'
+                ?'Името е променено.'
+                :action==='archive'
+                    ?'Бюджетът е архивиран.'
+                    :'Бюджетът е възстановен.'
+        );
+
+        await refresh();
+
+        if(!el('pb7ArchiveList').hidden){
+            await loadArchived();
+        }
+
+        if(isFamilyVisible()){
+            await loadMembers();
+        }
+
+    }catch(error){
+        fail(error);
+    }finally{
+        managing=false;
+        busy=false;
+    }
+}
+
+async function loadArchived(){
+
+    if(!user)return;
+
+    const request=++archiveId;
+    const uid=user.id;
+
+    const list=el('pb7ArchiveList');
+
+    list.hidden=false;
+    list.textContent='Зареждане…';
+
+    try{
+
+        const {data,error}=await db.rpc('pb7_archived');
+
+        if(request!==archiveId||user?.id!==uid)return;
+
+        if(error)throw error;
+
+        list.replaceChildren();
+
+        for(const b of data||[]){
+
+            const row=element('div',null,'pb7-member');
+
+            row.append(
+                element('strong',b.name),
+                element('p',b.currency,'muted'),
+                makeButton(
+                    'Възстанови',
+                    ()=>manageBudget(b,'restore'),
+                    'full secondary'
+                )
+            );
+
+            list.append(row);
+        }
+
+        if(!list.children.length){
+            list.textContent='Няма архивирани бюджети.';
+        }
+
+    }catch(error){
+
+        if(request===archiveId&&user?.id===uid){
+            list.textContent=error.message||String(error);
+        }
+    }
+}
+
+const previousBudgetRender=renderBudgets;
+
+renderBudgets=function(){
+
+    previousBudgetRender();
+
+    if(!user)return;
+
+    const cards=[...el('budgetList').children];
+
+    budgets.forEach((b,index)=>{
+
+        const card=cards[index];
+
+        if(!card)return;
+
+        card.append(
+            element(
+                'small',
+                b.owner_id===user.id
+                    ?'Собствен бюджет'
+                    :'Споделен бюджет',
+                'muted'
+            )
+        );
+
+        const actions=element('div',null,'pb7-actions');
+
+        if(b.type==='family'){
+
+            actions.append(
+                makeButton('Членове',()=>{
+
+                    if(busy)return;
+
+                    el('budget').value=b.id;
+                    showPage('family');
+                    loadTransactions();
+
+                })
+            );
+        }
+
+        if(b.owner_id===user.id){
+
+            actions.append(
+                makeButton(
+                    'Преименувай',
+                    ()=>manageBudget(b,'rename')
+                ),
+                makeButton(
+                    'Архивирай',
+                    ()=>manageBudget(b,'archive')
+                )
+            );
+        }
+
+        if(actions.children.length){
+            card.append(actions);
+        }
+    });
+};
+
+const previousPage=showPage;
+
+showPage=function(name){
+
+    previousPage(name);
+
+    if(name==='family')loadMembers();
+
+    if(name==='budgets'&&
+       !el('pb7ArchiveList').hidden){
+
+        loadArchived();
+    }
+};
+
+const previousLoad=loadTransactions;
+
+loadTransactions=async function(){
+
+    await previousLoad();
+
+    if(isFamilyVisible()){
+
+        if(memberKey!==currentKey()){
+            await loadMembers();
+        }else{
+            renderStats();
+        }
+    }
+};
+
+const previousSession=showSession;
+
+showSession=async function(session){
+
+    ++loadingId;
+    ++archiveId;
+
+    members=[];
+    memberKey='';
+
+    el('pb7Members').replaceChildren();
+    el('pb7Stats').replaceChildren();
+    el('pb7ArchiveList').replaceChildren();
+    el('pb7ArchiveList').hidden=true;
+
+    el('pb7Month').value=today().slice(0,7);
+
+    await previousSession(session);
+};
+
+el('pb7Month').value=today().slice(0,7);
+el('pb7Month').onchange=renderStats;
+
+el('pb7All').onclick=()=>{
+    el('pb7Month').value='';
+    renderStats();
+};
+
+el('pb7Reload').onclick=loadMembers;
+
+el('pb7ArchiveButton').onclick=()=>{
+
+    const list=el('pb7ArchiveList');
+
+    if(list.hidden){
+        loadArchived();
+    }else{
+        ++archiveId;
+        list.hidden=true;
+    }
+};
+
+document.title='Personal Budget V0.7';
+
+const version=el('app').querySelector('header small');
+
+if(version){
+    version.textContent='V0.7 Cloud Alpha';
+}
+
+if(user){
+    renderBudgets();
+}
+
+})();
+</script>
+
 </body>
 </html>
